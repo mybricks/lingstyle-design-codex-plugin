@@ -1,0 +1,20 @@
+{
+  "name": "lingstyle-local",
+  "interface": {
+    "displayName": "Lingstyle 本地插件"
+  },
+  "plugins": [
+    {
+      "name": "lingstyle-design",
+      "source": {
+        "source": "local",
+        "path": "./packages/codex-plugin"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Design"
+    }
+  ]
+}

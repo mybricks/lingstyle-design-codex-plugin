@@ -1,0 +1,13 @@
+{
+  "name": "lingstyle-design",
+  "version": "0.1.0",
+  "description": "Lingstyle interface design tools for Codex.",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Lingstyle Design",
+    "shortDescription": "Interface design tools for Codex",
+    "developerName": "Lingstyle",
+    "category": "Design"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "@lingstyle/codex-plugin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lingstyle Design Codex plugin with an MCP App side panel",
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}
