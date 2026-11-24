@@ -12,7 +12,12 @@ server.registerResource('panel', uri, { mimeType }, async () => ({
     mimeType,
     text: await readFile(new URL('./panel.html', import.meta.url), 'utf8'),
     _meta: {
-      ui: { csp: { connectDomains: [], resourceDomains: [] } },
+      ui: {
+        csp: {
+          connectDomains: [],
+          resourceDomains: ['https://f2.eckwai.com'],
+        },
+      },
       'openai/ui': {
         availableDisplayModes: ['fullscreen'],
         preferredDisplayMode: 'fullscreen',

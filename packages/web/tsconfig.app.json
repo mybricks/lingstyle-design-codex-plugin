@@ -6,7 +6,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "types": ["vite/client"],
-    "jsx": "react-jsx",
+    "jsx": "react",
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "noEmit": true,
