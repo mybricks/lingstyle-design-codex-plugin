@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { createFileTools } from './file-tools';
 
 // 本文件的调用链：对话 → 宿主发现 WebMCP 工具 → execute → changeDemo
 // → update 通知订阅者 → React 重新渲染当前面板。
@@ -60,6 +61,7 @@ const controller = new AbortController();
 // document.modelContext 由支持 WebMCP 的宿主提供，不是我们创建的通信对象。
 const modelContext = (document as Document & { modelContext?: ModelContext }).modelContext;
 async function registerTools() {
+  console.log('registerTools')
   if (typeof modelContext?.registerTool !== 'function') {
     update({ connection: '当前环境未提供 WebMCP；请在 ChatGPT 桌面端打开此面板' });
     return;
@@ -98,13 +100,16 @@ async function registerTools() {
         return { ...changeDemo(input, '对话 WebMCP') };
       },
     }, { signal: controller.signal });
-    update({ connection: 'WebMCP 已就绪 · 已注册 2 个工具' });
+    for (const tool of createFileTools()) {
+      await modelContext.registerTool(tool, { signal: controller.signal });
+    }
+    update({ connection: 'WebMCP 已就绪 · 已注册 5 个工具' });
   } catch (error) {
 // 若第二个工具注册失败，也撤销前面已注册的工具。
     controller.abort();
     update({ connection: `WebMCP 注册失败：${error instanceof Error ? error.message : String(error)}` });
   }
 }
-// App.tsx 导入本模块后立即尝试注册；普通浏览器会显示不支持的提示。
+// MCP 模块加载时立即尝试注册，不依赖路由页面挂载；普通浏览器会显示不支持的提示。
 void registerTools();
 if (import.meta.hot) import.meta.hot.dispose(() => controller.abort());
