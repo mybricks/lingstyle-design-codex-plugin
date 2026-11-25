@@ -58,6 +58,7 @@ import styles from './index.module.less'
 
 // [TEMP] 临时测试
 import { createTestAIPluginParams } from './test-ai'
+import { CodexAgent } from '../../hooks/mcp/codex-agent'
 
 const Designer = (window as any).mybricks.SPADesigner
 const AIPlugin = (window as any).MyBricksPluginAI.default
@@ -66,6 +67,8 @@ const AIPlugin = (window as any).MyBricksPluginAI.default
 export default function App() {
   const designerRef = useRef(null)
   const { client, panelId, setStatus } = useMcp()
+  const connectionRef = useRef({ client, panelId })
+  connectionRef.current = { client, panelId }
   const [sending, setSending] = useState(false)
   const sendingRef = useRef(false)
 
@@ -89,6 +92,8 @@ export default function App() {
 
   const aiPlugin = useMemo(() => {
     return AIPlugin({ // 这个要memo，回来处理下
+      createAgent: (options: unknown, comId: string, context: { refreshVirtualFiles: () => Promise<void> }) =>
+        new CodexAgent(options, comId, () => connectionRef.current, context.refreshVirtualFiles),
       // promptSections,
       // user,
       // key,
