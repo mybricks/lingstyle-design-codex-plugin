@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from 'react';
-import { createFileTools } from './file-tools';
 
 // 本文件的调用链：对话 → 宿主发现 WebMCP 工具 → execute → changeDemo
 // → update 通知订阅者 → React 重新渲染当前面板。
@@ -100,10 +99,7 @@ async function registerTools() {
         return { ...changeDemo(input, '对话 WebMCP') };
       },
     }, { signal: controller.signal });
-    for (const tool of createFileTools()) {
-      await modelContext.registerTool(tool, { signal: controller.signal });
-    }
-    update({ connection: 'WebMCP 已就绪 · 已注册 5 个工具' });
+    update({ connection: 'WebMCP 已就绪 · 已注册 2 个示例工具' });
   } catch (error) {
 // 若第二个工具注册失败，也撤销前面已注册的工具。
     controller.abort();

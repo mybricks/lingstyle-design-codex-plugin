@@ -62,3 +62,13 @@ Agent 通过桌面端 WebMCP 工具发现能力调用 `lingstyle_update_demo`，
 如果显示“当前环境未提供 WebMCP”，说明当前宿主未向该页面暴露 API；普通浏览器预览只能手动操作。显示注册成功只证明页面注册完成，仍需 Agent 具备 WebMCP 发现和调用能力才能完成对话控制。
 
 协议参考：https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#webmcp
+
+## 设计器文件操作（MCP Server 桥接）
+
+模型可直接调用 `lingstyle_get_files`、`lingstyle_update_files`、`lingstyle_delete_files`，无需通过浏览器发现 WebMCP 文件工具。文件仍保存在当前设计器虚拟文件系统中，服务端不读写本地项目文件。
+
+面板通过 MCP App 的 `callServerTool` 连接服务端，以 app-only 内部工具长轮询领取操作，调用 `_sandbox_.helpers` 后回传结果。桥接不需要额外的 HTTP 端口。宿主必须支持 MCP App 调用 app-only 工具和并发 MCP 请求。两个计数/颜色示例仍使用 WebMCP。
+
+面板连接后通过 `updateModelContext` 提供 `panelId` 与操作规则。所有文件工具都必须显式提供当前面板的 `panelId`，漏传或空值会返回错误，不会自动选择面板。心跳超过 30 秒视为离线，操作超过 25 秒返回错误；超时不代表写入未执行，应读取确认后再决定是否重试。桥接连接成功不代表设计器文件接口已初始化，未就绪时会返回实际错误。
+
+运行 `pnpm check`、`pnpm build`、`pnpm --filter @lingstyle/codex-plugin test` 验证。重新加载插件并打开设计器后，在同一会话要求读取文件，再修改一个文件并读取确认。自动测试验证了服务端与模拟面板之间的路由、读写删除、多面板保护、错误回传和断连；实际桌面宿主仍需完成上述联调。
