@@ -1,12 +1,12 @@
 {
   "name": "lingstyle-design",
   "version": "0.1.0",
-  "description": "Lingstyle interface design tools for Codex.",
+  "description": "Open the Lingstyle visual designer and develop pages and components in its virtual project files.",
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "Lingstyle Design",
-    "shortDescription": "Interface design tools for Codex",
+    "shortDescription": "Visual design and project code editing",
     "developerName": "Lingstyle",
     "category": "Design"
   }

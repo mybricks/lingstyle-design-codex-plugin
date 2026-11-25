@@ -13,8 +13,9 @@ assert.equal(manifest.skills, './skills/');
 assert.ok((await stat(new URL(manifest.skills, root))).isDirectory(), 'Skills directory is missing');
 assert.equal(manifest.mcpServers, './.mcp.json');
 const mcp = await readJson(manifest.mcpServers);
-assert.equal(mcp.mcpServers['lingstyle-panel'].command, 'node');
-await stat(new URL('skills/panel/SKILL.md', root));
+assert.equal(mcp.mcpServers['lingstyle-design'].command, 'node');
+await stat(new URL('skills/designer/SKILL.md', root));
+await stat(new URL('skills/designer/references/coding-standards.md', root));
 await stat(new URL('src/server.mjs', root));
 
 console.log(`Plugin scaffold valid: ${manifest.name}@${manifest.version}`);

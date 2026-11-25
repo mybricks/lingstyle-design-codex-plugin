@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "lingstyle-panel": {
+    "lingstyle-design": {
       "command": "node",
       "args": ["./dist/server.mjs"],
       "cwd": "."

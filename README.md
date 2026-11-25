@@ -18,7 +18,7 @@ packages/
   web/                        # Vite + React + TypeScript 前端
   codex-plugin/
     .codex-plugin/plugin.json  # Codex 插件清单
-    skills/panel/             # 对话打开右侧面板
+    skills/designer/          # 打开设计器及开发虚拟项目代码
     src/server.mjs            # MCP App 服务
     scripts/                  # 构建与校验
     package.json
@@ -36,7 +36,7 @@ pnpm preview  # 预览构建产物
 
 前端位于 `packages/web`，包名为 `@lingstyle/web`。组件样式使用 `*.module.less`，通过 `import styles from './App.module.less'` 引入；全局样式放在 `src/global.less`。Vite 自动处理 Less 和 CSS Modules，构建产物位于 `packages/web/dist`。
 
-插件名称为 `lingstyle-design`，workspace 包名为 `@lingstyle/codex-plugin`。提供 `lingstyle-panel.open_panel` MCP 工具和 `panel` 技能，可通过对话打开客户端右侧的 UI 面板。
+插件名称为 `lingstyle-design`，workspace 包名为 `@lingstyle/codex-plugin`。提供 `designer` 技能，以及 `lingstyle-design` MCP 服务的 `open_panel` 和三个设计器文件工具，可通过对话打开可视化设计器，读取、创建、修改或删除虚拟项目代码。
 
 ## 扩展插件
 
@@ -51,23 +51,21 @@ pnpm preview  # 预览构建产物
 参考：[OpenAI 插件打包文档](https://developers.openai.com/plugins/build/plugins)。
 
 
-## 对话控制面板示例（桌面端 WebMCP）
+## 设计器开发技能与编码规范
 
-运行 `pnpm build` 后重新加载本地插件，打开 Lingstyle 面板。面板显示“WebMCP 已就绪 · 已注册 2 个工具”时，在同一对话输入：
+`packages/codex-plugin/skills/designer/SKILL.md` 定义打开设计器、读取文件、按选区修改、写入及确认结果的流程。编码规则维护在同目录的 `references/coding-standards.md`，开发设计器内的项目代码前读取。该规范作用于设计器虚拟项目。
 
-> 把 Lingstyle 面板计数设为 42，颜色改为 #16a34a。
+MCP 服务标识 `lingstyle-design`、工具标识 `open_panel` 和界面资源 URI `ui://lingstyle/panel` 保持稳定；Skill 名称为 `designer`。
 
-Agent 通过桌面端 WebMCP 工具发现能力调用 `lingstyle_update_demo`，当前面板直接更新；`lingstyle_get_demo_state` 可读取更新后的状态。控制工具由前端 `document.modelContext.registerTool()` 注册，不注册到 MCP 服务，也不绑定 `ui.resourceUri`。手动按钮和对话工具共享同一份状态，关闭或重新加载面板会重置示例。
+## WebMCP 示例能力
 
-如果显示“当前环境未提供 WebMCP”，说明当前宿主未向该页面暴露 API；普通浏览器预览只能手动操作。显示注册成功只证明页面注册完成，仍需 Agent 具备 WebMCP 发现和调用能力才能完成对话控制。
-
-协议参考：https://github.com/openai/mcp-extensions/blob/main/docs/spec.md#webmcp
+前端仍注册 `lingstyle_get_demo_state` 与 `lingstyle_update_demo`，用于计数器和预览颜色示例状态，不读写设计器项目源码。当前设计器页面未展示原计数器示例界面；这些工具仅用于宿主 WebMCP 联调，不是页面开发入口。调用要求宿主同时支持 WebMCP 工具注册、发现和执行。
 
 ## 设计器文件操作（MCP Server 桥接）
 
 模型可直接调用 `lingstyle_get_files`、`lingstyle_update_files`、`lingstyle_delete_files`，无需通过浏览器发现 WebMCP 文件工具。文件仍保存在当前设计器虚拟文件系统中，服务端不读写本地项目文件。
 
-面板通过 MCP App 的 `callServerTool` 连接服务端，以 app-only 内部工具长轮询领取操作，调用 `_sandbox_.helpers` 后回传结果。桥接不需要额外的 HTTP 端口。宿主必须支持 MCP App 调用 app-only 工具和并发 MCP 请求。两个计数/颜色示例仍使用 WebMCP。
+面板通过 MCP App 的 `callServerTool` 连接服务端，以 app-only 内部工具长轮询领取操作，调用 `_sandbox_.helpers` 后回传结果。桥接不需要额外的 HTTP 端口。宿主必须支持 MCP App 调用 app-only 工具和并发 MCP 请求。计数器和颜色示例状态工具仍使用 WebMCP。
 
 面板连接后通过 `updateModelContext` 提供 `panelId` 与操作规则。所有文件工具都必须显式提供当前面板的 `panelId`，漏传或空值会返回错误，不会自动选择面板。心跳超过 30 秒视为离线，操作超过 25 秒返回错误；超时不代表写入未执行，应读取确认后再决定是否重试。桥接连接成功不代表设计器文件接口已初始化，未就绪时会返回实际错误。
 

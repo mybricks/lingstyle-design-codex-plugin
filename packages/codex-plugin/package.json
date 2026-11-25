@@ -2,7 +2,7 @@
   "name": "@lingstyle/codex-plugin",
   "version": "0.1.0",
   "private": true,
-  "description": "Lingstyle Design Codex plugin with an MCP App side panel",
+  "description": "Lingstyle visual designer with MCP tools for editing virtual project files",
   "scripts": {
     "check": "node scripts/check.mjs",
     "build": "node scripts/build.mjs",
