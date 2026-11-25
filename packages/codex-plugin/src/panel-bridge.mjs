@@ -1,29 +1,33 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { projectIdSchema } from './projects.mjs';
 
-export function registerPanelBridge(server) {
+export function registerPanelBridge(server, projects) {
   const panels = new Map();
   const pending = new Map();
   const reply = (value) => ({ content: [{ type: 'text', text: JSON.stringify(value) }] });
   const internal = { ui: { visibility: ['app'] } };
-  const panelId = z.string({ error: '必须提供当前面板的 panelId' }).trim().min(1, 'panelId 不能为空，请提供当前面板的 panelId').describe('当前目标设计器通过面板上下文提供的 panelId，不可猜测或省略');
-  const getPanel = (id) => {
+  const projectId = projectIdSchema;
+  const connectionId = z.uuid();
+  const getPanel = (id, lease) => {
     const panel = panels.get(id);
     if (!panel || Date.now() - panel.seen > 30000) throw new Error('面板未连接或已断开，请重新打开面板');
+    if (lease && panel.connectionId !== lease) throw new Error('项目连接已失效');
     return panel;
   };
   server.registerTool('lingstyle_bridge_connect', {
-    description: 'Connect a live Lingstyle panel.', inputSchema: {}, _meta: internal,
-  }, async () => {
+    description: 'Connect a live Lingstyle panel.', inputSchema: { projectId }, _meta: internal,
+  }, async ({ projectId: id }) => {
     for (const [key, panel] of panels) if (Date.now() - panel.seen > 30000) panels.delete(key);
-    const id = randomUUID();
-    panels.set(id, { seen: Date.now(), queue: [], wake: null, polling: false });
-    return reply({ panelId: id });
+    await projects.get(id);
+    if (panels.has(id)) throw new Error('该项目已在其他面板打开，请先关闭原面板或等待连接过期');
+    panels.set(id, { connectionId: randomUUID(), seen: Date.now(), queue: [], wake: null, polling: false });
+    return reply({ projectId: id, connectionId: panels.get(id).connectionId });
   });
   server.registerTool('lingstyle_bridge_poll', {
-    description: 'Wait for a file operation for this panel.', inputSchema: { panelId }, _meta: internal,
-  }, async ({ panelId: id }) => {
-    const panel = getPanel(id);
+    description: 'Wait for a file operation for this panel.', inputSchema: { projectId, connectionId }, _meta: internal,
+  }, async ({ projectId: id, connectionId: lease }) => {
+    const panel = getPanel(id, lease);
     if (panel.polling) throw new Error('Panel already polling');
     panel.polling = true;
     panel.seen = Date.now();
@@ -38,33 +42,35 @@ export function registerPanelBridge(server) {
   });
   server.registerTool('lingstyle_bridge_result', {
     description: 'Return a panel file operation result.',
-    inputSchema: { panelId, requestId: z.string(), result: z.unknown().optional(), error: z.string().optional() },
+    inputSchema: { projectId, connectionId, requestId: z.string(), result: z.unknown().optional(), error: z.string().optional() },
     _meta: internal,
-  }, async ({ panelId: id, requestId, result, error }) => {
+  }, async ({ projectId: id, connectionId: lease, requestId, result, error }) => {
+    getPanel(id, lease);
     const request = pending.get(requestId);
-    if (!request || request.panelId !== id) return reply({ accepted: false });
+    if (!request || request.projectId !== id) return reply({ accepted: false });
     error ? request.reject(new Error(error)) : request.resolve(result);
     return reply({ accepted: true });
   });
   server.registerTool('lingstyle_bridge_disconnect', {
-    description: 'Disconnect a Lingstyle panel.', inputSchema: { panelId }, _meta: internal,
-  }, async ({ panelId: id }) => {
+    description: 'Disconnect a Lingstyle panel.', inputSchema: { projectId, connectionId }, _meta: internal,
+  }, async ({ projectId: id, connectionId: lease }) => {
     const panel = panels.get(id);
+    if (!panel || panel.connectionId !== lease) return reply({ disconnected: false });
     panel?.wake?.();
     panels.delete(id);
-    for (const request of pending.values()) if (request.panelId === id) request.reject(new Error('面板已关闭'));
+    for (const request of pending.values()) if (request.projectId === id) request.reject(new Error('面板已关闭'));
     return reply({ disconnected: true });
   });
 
   async function execute(id, method, input) {
-    if (typeof id !== 'string' || !id.trim()) throw new Error('必须提供当前面板的 panelId');
+    if (typeof id !== 'string' || !id.trim()) throw new Error('必须提供当前面板的 projectId');
     const panel = getPanel(id);
     const requestId = randomUUID();
     let timer;
     try {
       return await new Promise((resolve, reject) => {
         timer = setTimeout(() => reject(new Error('面板操作超时；写入可能已执行，请读取文件确认后再重试')), 25000);
-        pending.set(requestId, { panelId: id, resolve, reject });
+        pending.set(requestId, { projectId: id, resolve, reject });
         panel.queue.push({ requestId, method, input });
         panel.wake?.();
       });
@@ -84,9 +90,9 @@ export function registerPanelBridge(server) {
     ['lingstyle_delete_files', '按 paths 批量删除目标设计器虚拟项目中的文件，不删除本地仓库文件。先读取确认目标路径，删除后再次读取确认。', { paths: z.array(z.string().trim().min(1)) }],
   ]) {
     server.registerTool(name, {
-      description: `${description} 必须提供上下文中的 panelId。`, inputSchema: { panelId, ...schema },
+      description: `${description} 必须提供上下文中的 projectId。`, inputSchema: { projectId, ...schema },
       annotations: { readOnlyHint: name === 'lingstyle_get_files', destructiveHint: name !== 'lingstyle_get_files', openWorldHint: false },
-    }, async ({ panelId: id, ...input }) => {
+    }, async ({ projectId: id, ...input }) => {
       try { return reply(await execute(id, name, input)); }
       catch (error) { return { isError: true, content: [{ type: 'text', text: error.message }] }; }
     });

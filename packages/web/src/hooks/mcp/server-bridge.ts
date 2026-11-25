@@ -1,12 +1,26 @@
 import { registerDesignerContext } from './model-context';
 import type { App } from '@modelcontextprotocol/ext-apps';
 import { createFileTools } from './file-tools';
+import { callProjectTool } from './projects';
 
-export function startServerBridge(client: App, onPanelIdChange: (panelId: string | null) => void) {
+export function startServerBridge(client: App, targetProjectId: string, onProjectIdChange: (projectId: string | null) => void, onError: (message: string) => void) {
   let stopped = false;
-  let panelId: string | undefined;
+  const projectId = targetProjectId;
+  let connectionId: string | undefined;
   let unregisterContext: (() => void) | undefined;
-  const tools = createFileTools();
+  const tools = createFileTools(async () => {
+    if (stopped) throw new Error('项目连接已关闭，无法保存设计器数据');
+    const designer = (window as Window & {
+      __IS_AICODE__?: { designerRef?: { current: { dump: () => unknown | Promise<unknown> } | null } };
+    }).__IS_AICODE__?.designerRef?.current;
+    if (typeof designer?.dump !== 'function') {
+      throw new Error('设计器尚未就绪，无法保存项目');
+    }
+    const data = await designer.dump();
+    if (stopped) throw new Error('项目连接已关闭，无法保存设计器数据');
+    if (data === undefined || data === null) throw new Error('设计器未返回有效的项目数据');
+    await callProjectTool(client, 'lingstyle_projects_update', { projectId, data });
+  });
   async function call(name: string, args: Record<string, unknown>) {
     const result = await client.callServerTool({ name, arguments: args });
     if (result.isError) throw new Error(JSON.stringify(result.content));
@@ -17,16 +31,16 @@ export function startServerBridge(client: App, onPanelIdChange: (panelId: string
   async function run() {
     while (!stopped) {
       try {
-        panelId = (await call('lingstyle_bridge_connect', {})).panelId;
+        connectionId = (await call('lingstyle_bridge_connect', { projectId })).connectionId;
         if (stopped) break;
-        if (!panelId) throw new Error('Missing panelId');
-        const context = registerDesignerContext(client, panelId);
+        if (!connectionId) throw new Error('Missing connectionId');
+        const context = registerDesignerContext(client, projectId);
         unregisterContext = context.dispose;
         await context.ready;
         if (stopped) break;
-        onPanelIdChange(panelId);
+        onProjectIdChange(projectId);
         while (!stopped) {
-          const { command } = await call('lingstyle_bridge_poll', { panelId });
+          const { command } = await call('lingstyle_bridge_poll', { projectId, connectionId });
           if (stopped) break;
           if (!command) continue;
           let result: unknown;
@@ -36,16 +50,19 @@ export function startServerBridge(client: App, onPanelIdChange: (panelId: string
             if (!tool) throw new Error('Unknown file operation');
             result = await tool.execute(command.input);
           } catch (cause) { error = cause instanceof Error ? cause.message : String(cause); }
-          await call('lingstyle_bridge_result', { panelId, requestId: command.requestId, ...(error ? { error } : { result }) });
+          await call('lingstyle_bridge_result', { projectId, connectionId, requestId: command.requestId, ...(error ? { error } : { result }) });
         }
       } catch (error) {
-        if (!stopped) console.error('Lingstyle MCP bridge disconnected', error);
+        if (!stopped) {
+          console.error('Lingstyle MCP bridge disconnected', error);
+          onError(error instanceof Error ? error.message : '项目连接失败');
+        }
       } finally {
         unregisterContext?.();
         unregisterContext = undefined;
-        onPanelIdChange(null);
-        if (panelId) await call('lingstyle_bridge_disconnect', { panelId }).catch(() => {});
-        panelId = undefined;
+        onProjectIdChange(null);
+        if (connectionId) await call('lingstyle_bridge_disconnect', { projectId, connectionId }).catch(() => {});
+        connectionId = undefined;
       }
       if (!stopped) await new Promise((resolve) => setTimeout(resolve, 1000));
     }
@@ -54,7 +71,7 @@ export function startServerBridge(client: App, onPanelIdChange: (panelId: string
   return () => {
     stopped = true;
     unregisterContext?.();
-    onPanelIdChange(null);
-    if (panelId) void call('lingstyle_bridge_disconnect', { panelId }).catch(() => {});
+    onProjectIdChange(null);
+    if (connectionId) void call('lingstyle_bridge_disconnect', { projectId, connectionId }).catch(() => {});
   };
 }

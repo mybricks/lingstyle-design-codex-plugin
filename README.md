@@ -67,6 +67,16 @@ MCP 服务标识 `lingstyle-design`、工具标识 `open_panel` 和界面资源 
 
 面板通过 MCP App 的 `callServerTool` 连接服务端，以 app-only 内部工具长轮询领取操作，调用 `_sandbox_.helpers` 后回传结果。桥接不需要额外的 HTTP 端口。宿主必须支持 MCP App 调用 app-only 工具和并发 MCP 请求。计数器和颜色示例状态工具仍使用 WebMCP。
 
-面板连接后通过 `updateModelContext` 提供 `panelId` 与操作规则。所有文件工具都必须显式提供当前面板的 `panelId`，漏传或空值会返回错误，不会自动选择面板。心跳超过 30 秒视为离线，操作超过 25 秒返回错误；超时不代表写入未执行，应读取确认后再决定是否重试。桥接连接成功不代表设计器文件接口已初始化，未就绪时会返回实际错误。
+进入项目并连接后通过 `updateModelContext` 提供 `projectId` 与操作规则。所有文件工具都必须显式提供当前项目的 `projectId`，漏传或空值会返回错误，不会自动选择面板。心跳超过 30 秒视为离线，操作超过 25 秒返回错误；超时不代表写入未执行，应读取确认后再决定是否重试。桥接连接成功不代表设计器文件接口已初始化，未就绪时会返回实际错误。
 
 运行 `pnpm check`、`pnpm build`、`pnpm --filter @lingstyle/codex-plugin test` 验证。重新加载插件并打开设计器后，在同一会话要求读取文件，再修改一个文件并读取确认。自动测试验证了服务端与模拟面板之间的路由、读写删除、多面板保护、错误回传和断连；实际桌面宿主仍需完成上述联调。
+
+## 本机项目存储
+
+项目通过 `src/projects.mjs` 提供的 app-only MCP 工具增删改查：首页使用 `lingstyle_projects_list` 和 `lingstyle_projects_create`，另外提供 `lingstyle_projects_get`、`lingstyle_projects_update`、`lingstyle_projects_delete`。更新可传入 `title` 或 JSON `data`，删除为永久删除。
+
+默认写入 `~/.lingstyle-design/projects/<projectId>/`，可通过 MCP 服务的 `LINGSTYLE_DATA_DIR` 环境变量指定数据根目录。数据独立于插件安装位置；目录内的 `project.json` 保存标题、时间、格式版本以及 `dumpPath: "./dump.json"`；`dump.json` 独立保存项目数据，创建时为 `{}`。项目目录可继续扩展其他文件。读取或列出旧版 `<projectId>.json` 项目时会自动迁移到新目录结构，保留原有数据。服务端生成 UUID、校验 ID，并通过临时文件原子替换保存；同一项目的修改使用跨进程目录锁，服务异常退出遗留的 `.lock` 目录需在确认无写入进程后手动移除。
+
+首页不使用浏览器本地存储；独立 Vite 预览不连接 MCP，需在插件面板验证真实项目操作。此前 localStorage 中的演示项目不会自动迁移。此阶段持久化项目记录及接口传入的 data，尚未接入设计器画布的快照保存/恢复。
+
+桥接仅在 `/app?projectId=...` 下连接，使用已有项目 ID，不再生成临时项目 ID。同一 MCP 服务内，同一项目同时只允许一个活跃编辑连接；内部 `connectionId` 防止旧连接的延迟清理影响新连接，文件工具只需传 `projectId`。不同 MCP 服务进程的桥接连接彼此独立。

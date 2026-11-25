@@ -44,7 +44,7 @@
 //         <button onClick={() => changeDemo({ count: Math.min(10000, count + 1) })}>
 //           点击次数：{count}
 //         </button>
-//         <button disabled={!client || !panelId || sending} onClick={sendSquareMessage}>
+//         <button disabled={!client || !projectId || sending} onClick={sendSquareMessage}>
 //           {sending ? '正在发送…' : `计算${count}的平方`}
 //         </button>
 //       </section>
@@ -52,12 +52,14 @@
 //   );
 // }
 
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useMcp } from '../../hooks/mcp'
+import { callProjectTool, type Project } from '../../hooks/mcp/projects'
 import styles from './index.module.less'
 
 // [TEMP] 临时测试
-import { createTestAIPluginParams } from './test-ai'
+// import { createTestAIPluginParams } from './test-ai'
 
 const Designer = (window as any).mybricks.SPADesigner
 const AIPlugin = (window as any).MyBricksPluginAI.default
@@ -65,12 +67,31 @@ const AIPlugin = (window as any).MyBricksPluginAI.default
 
 export default function App() {
   const designerRef = useRef(null)
-  const { client, panelId, setStatus } = useMcp()
+  const { client, projectId, status, setStatus } = useMcp()
+  const [searchParams] = useSearchParams()
+  const targetProjectId = searchParams.get('projectId')
   const [sending, setSending] = useState(false)
   const sendingRef = useRef(false)
+  const [loadedProject, setLoadedProject] = useState<Pick<Project, 'id' | 'title'> | null>(null)
+
+  useEffect(() => {
+    document.title = loadedProject?.id === targetProjectId ? loadedProject.title : 'Lingstyle Design'
+    return () => { document.title = 'Lingstyle Design' }
+  }, [loadedProject, targetProjectId])
+
+  useEffect(() => {
+    const aiCode = ((window as any).__IS_AICODE__ ??= {})
+    aiCode.designerRef = designerRef
+
+    return () => {
+      if (aiCode.designerRef === designerRef) {
+        delete aiCode.designerRef
+      }
+    }
+  }, [])
 
   async function sendMessage() {
-    if (!client || !panelId || sendingRef.current) return
+    if (!client || !projectId || sendingRef.current) return
     sendingRef.current = true
     setSending(true)
     try {
@@ -127,11 +148,12 @@ export default function App() {
           // }
         },
         // babelPlugins: babelPlugins({ context }),
-        // canvas: {
-        //   update: (fn: (appConfig) => void) => {
-        //     canvasUpdate = fn
-        //   },
-        // },
+        canvas: {
+          update: (fn: any) => {
+            console.log('canvas.update', fn)
+            // canvasUpdate = fn
+          },
+        },
         eslint: {
           globals: {
             defineAppConfig: 'readonly',
@@ -241,15 +263,21 @@ export default function App() {
 //           }
 //         })
       },
-      ...createTestAIPluginParams()
+      // ...createTestAIPluginParams()
     })
   }, [])
 
-  console.log('styles', styles)
+  if (!targetProjectId || !client || !projectId) {
+    return <main style={{ padding: 24, fontFamily: 'system-ui', fontSize: 12 }}>
+      <p role="status">{targetProjectId ? status : '请先选择一个项目。'}</p>
+      <Link to="/">返回项目列表</Link>
+    </main>
+  }
   
   return (
     <div className={styles.root}>
       <Designer
+        key={targetProjectId}
         ref={designerRef}
         config={{
           vibeCoding: {
@@ -262,7 +290,9 @@ export default function App() {
             return ['https://p4-ec.ecukwai.com/kos/nlav11092/vibe-coding/comlib/2.1.93/edit.4c671a322208556a.js']
           },
           pageContentLoader: async function() {
-            return null
+            const project = await callProjectTool<Project>(client, 'lingstyle_projects_get', { projectId })
+            setLoadedProject({ id: project.id, title: project.title })
+            return project.data
           },
           editView: {},
           toplView: {},
@@ -279,7 +309,7 @@ export default function App() {
           plugins: [aiPlugin],
           toolbar: () => {
             return (
-              <button type="button" disabled={!client || !panelId || sending} onClick={sendMessage}>
+              <button type="button" disabled={!client || !projectId || sending} onClick={sendMessage}>
                 {sending ? '发送中…' : '按钮'}
               </button>
             )

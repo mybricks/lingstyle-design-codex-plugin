@@ -8,13 +8,13 @@ import './global.less';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <McpProvider>
-      <HashRouter>
+    <HashRouter>
+      <McpProvider>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/app" element={<App />} />
         </Routes>
-      </HashRouter>
-    </McpProvider>
+      </McpProvider>
+    </HashRouter>
   </StrictMode>,
 );

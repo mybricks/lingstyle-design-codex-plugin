@@ -17,7 +17,7 @@ function getHelpers<K extends keyof SandboxFileHelpers>(method: K): SandboxFileH
   return helpers;
 }
 
-export function createFileTools() {
+export function createFileTools(saveProject: () => Promise<void>) {
   return [
     {
       name: 'lingstyle_get_files',
@@ -59,6 +59,7 @@ export function createFileTools() {
           return { path: file.path, content: file.content };
         });
         await getHelpers('updateFiles').updateFiles(files);
+        await saveProject();
         return { paths: files.map((file) => file.path) };
       },
     },
@@ -79,6 +80,7 @@ export function createFileTools() {
         }
         const paths = [...input.paths] as string[];
         await getHelpers('deleteFiles').deleteFiles(paths);
+        await saveProject();
         return { paths };
       },
     },
