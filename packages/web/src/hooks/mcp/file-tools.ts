@@ -20,7 +20,7 @@ function getHelpers<K extends keyof SandboxFileHelpers>(method: K): SandboxFileH
 export function createFileTools(saveProject: () => Promise<void>) {
   return [
     {
-      name: 'lingstyle_get_files',
+      name: 'lingstyle_files_get',
       description: '读取当前 Lingstyle 设计器的全部文件，返回包含 path 和 content 的数组。',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       annotations: { readOnlyHint: true },
@@ -29,7 +29,7 @@ export function createFileTools(saveProject: () => Promise<void>) {
       },
     },
     {
-      name: 'lingstyle_update_files',
+      name: 'lingstyle_files_update',
       description: '批量写入当前 Lingstyle 设计器文件；已有路径覆盖内容，新路径创建文件。content 是完整文件内容。',
       inputSchema: {
         type: 'object',
@@ -64,7 +64,7 @@ export function createFileTools(saveProject: () => Promise<void>) {
       },
     },
     {
-      name: 'lingstyle_delete_files',
+      name: 'lingstyle_files_delete',
       description: '按路径批量删除当前 Lingstyle 设计器中的文件。',
       inputSchema: {
         type: 'object',

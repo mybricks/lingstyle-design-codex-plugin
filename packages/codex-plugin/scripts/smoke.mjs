@@ -20,11 +20,11 @@ const transport = new StdioClientTransport({
 try {
   await client.connect(transport);
   const { tools } = await client.listTools();
-  const tool = tools.find(({ name }) => name === 'open_panel');
-  assert.ok(tool, 'open_panel must be discoverable');
+  const tool = tools.find(({ name }) => name === 'lingstyle_app_open');
+  assert.ok(tool, 'lingstyle_app_open must be discoverable');
   const uri = tool._meta.ui.resourceUri;
   assert.equal(tool._meta['openai/ui'].entrypoints[0].type, 'thread');
-  const result = await client.callTool({ name: 'open_panel', arguments: {} });
+  const result = await client.callTool({ name: 'lingstyle_app_open', arguments: {} });
   assert.ok(!result.isError);
   const { contents } = await client.readResource({ uri });
   assert.equal(contents[0].mimeType, 'text/html;profile=mcp-app');
@@ -77,14 +77,14 @@ try {
   leases.set(projectId, connection.connectionId);
   assert.equal(connection.projectId, projectId);
   assert.ok((await call('lingstyle_bridge_connect', { projectId })).isError, 'Duplicate project connections must fail');
-  for (const name of ['lingstyle_get_files', 'lingstyle_update_files', 'lingstyle_delete_files']) {
+  for (const name of ['lingstyle_files_get', 'lingstyle_files_update', 'lingstyle_files_delete']) {
     assert.ok(tools.some((tool) => tool.name === name));
   }
-  assert.ok((await call('lingstyle_get_files')).isError, 'No panel must fail');
+  assert.ok((await call('lingstyle_files_get')).isError, 'No panel must fail');
   for (const [name, args] of [
-    ['lingstyle_get_files', {}],
-    ['lingstyle_update_files', { files: [] }],
-    ['lingstyle_delete_files', { paths: [] }],
+    ['lingstyle_files_get', {}],
+    ['lingstyle_files_update', { files: [] }],
+    ['lingstyle_files_delete', { paths: [] }],
   ]) {
     assert.ok(tools.find((tool) => tool.name === name).inputSchema.required.includes('projectId'));
     for (const id of [undefined, '', '   ']) {
@@ -93,12 +93,12 @@ try {
       assert.match(result.content.find((block) => block.type === 'text').text, /projectId/);
     }
   }
-  assert.ok((await call('lingstyle_get_files', { projectId: 'unknown-panel' })).isError);
+  assert.ok((await call('lingstyle_files_get', { projectId: 'unknown-panel' })).isError);
 
   for (const [method, input, expected] of [
-    ['lingstyle_get_files', {}, [{ path: 'index.tsx', content: 'hello' }]],
-    ['lingstyle_update_files', { files: [{ path: 'index.tsx', content: 'updated' }] }, { paths: ['index.tsx'] }],
-    ['lingstyle_delete_files', { paths: ['index.tsx'] }, { paths: ['index.tsx'] }],
+    ['lingstyle_files_get', {}, [{ path: 'index.tsx', content: 'hello' }]],
+    ['lingstyle_files_update', { files: [{ path: 'index.tsx', content: 'updated' }] }, { paths: ['index.tsx'] }],
+    ['lingstyle_files_delete', { paths: ['index.tsx'] }, { paths: ['index.tsx'] }],
   ]) {
     const operation = call(method, { projectId, ...input });
     const { command } = json(await call('lingstyle_bridge_poll', { projectId }));
@@ -110,13 +110,13 @@ try {
   const other = json(await call('lingstyle_projects_create', { title: 'Other project' }));
   const second = json(await call('lingstyle_bridge_connect', { projectId: other.id }));
   leases.set(second.projectId, second.connectionId);
-  assert.ok((await call('lingstyle_get_files')).isError, 'Multiple panels require a target');
-  const operation = call('lingstyle_get_files', { projectId });
+  assert.ok((await call('lingstyle_files_get')).isError, 'Multiple panels require a target');
+  const operation = call('lingstyle_files_get', { projectId });
   const { command } = json(await call('lingstyle_bridge_poll', { projectId }));
   assert.equal(json(await call('lingstyle_bridge_result', { projectId: second.projectId, requestId: command.requestId, result: [] })).accepted, false);
   await call('lingstyle_bridge_result', { projectId, requestId: command.requestId, error: '设计器尚未就绪' });
   assert.ok((await operation).isError, 'Panel errors must reach the model');
-  const interrupted = call('lingstyle_get_files', { projectId });
+  const interrupted = call('lingstyle_files_get', { projectId });
   await call('lingstyle_bridge_poll', { projectId });
   await call('lingstyle_bridge_disconnect', { projectId });
   assert.ok((await interrupted).isError, 'Disconnect must reject pending operations');

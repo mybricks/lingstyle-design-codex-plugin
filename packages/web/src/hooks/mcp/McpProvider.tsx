@@ -34,8 +34,7 @@ export function McpProvider({ children }: { children: React.ReactNode }) {
     return () => { active = false; setProjectId(null); stop(); };
   }, [client, targetProjectId]);
 
-  // MCP App 连接用于“面板向对话发送消息”等宿主能力。
-  // 对话控制本示例使用 tools.ts 中独立注册的 WebMCP 工具。
+  // MCP App 连接用于项目操作、文件桥接和向当前对话发送消息。
   useEffect(() => {
     console.log('正在连接客户端…')
     if (window.parent === window) return;

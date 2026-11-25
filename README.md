@@ -36,7 +36,7 @@ pnpm preview  # 预览构建产物
 
 前端位于 `packages/web`，包名为 `@lingstyle/web`。组件样式使用 `*.module.less`，通过 `import styles from './App.module.less'` 引入；全局样式放在 `src/global.less`。Vite 自动处理 Less 和 CSS Modules，构建产物位于 `packages/web/dist`。
 
-插件名称为 `lingstyle-design`，workspace 包名为 `@lingstyle/codex-plugin`。提供 `designer` 技能，以及 `lingstyle-design` MCP 服务的 `open_panel` 和三个设计器文件工具，可通过对话打开可视化设计器，读取、创建、修改或删除虚拟项目代码。
+插件名称为 `lingstyle-design`，workspace 包名为 `@lingstyle/codex-plugin`。提供 `designer` 技能，以及 `lingstyle-design` MCP 服务的 `lingstyle_app_open` 和三个设计器文件工具，可通过对话打开可视化设计器，读取、创建、修改或删除虚拟项目代码。
 
 ## 扩展插件
 
@@ -44,7 +44,9 @@ pnpm preview  # 预览构建产物
 
 插件清单和 `package.json` 的版本号需保持一致。插件运行依赖 `dist/server.mjs` 和 `dist/panel.html`。发布或加载前先在仓库根目录运行 `pnpm build`，再将 `packages/codex-plugin` 作为本地插件来源加载到客户端；打包分发时必须包含 `dist/`。构建后的 MCP 服务已内嵌依赖，无需在插件目录安装依赖，也无需启动 Vite。
 
-加载或重新加载插件后，在对话中说“打开 Lingstyle 面板”或“在右侧打开设计面板”。客户端会通过 `open_panel` 的 MCP App 资源加载 `packages/web` 的界面。独立浏览器预览仍使用 `pnpm dev`。右侧展示依赖支持 MCP Apps 和 thread entrypoint 的客户端，普通 MCP 客户端只能获取工具结果。
+加载或重新加载插件后，在对话中说“打开 Lingstyle 面板”或“在右侧打开设计面板”。客户端会通过 `lingstyle_app_open` 的 MCP App 资源加载 `packages/web` 的界面。独立浏览器预览仍使用 `pnpm dev`。应用以线程内内容标签打开，依赖支持 MCP Apps 和 thread entrypoint 的客户端，普通 MCP 客户端只能获取工具结果。
+
+在对话中发送或引用 Lingstyle Design 插件（包括不附带文字）时，若当前没有打开 Lingstyle 应用，默认主动调用 `lingstyle_app_open`，无需确认；已有目标应用实例时直接使用。用户明确说明其他意图时遵循其要求。这条默认行为维护在 MCP 服务的 `instructions`、`lingstyle_app_open` 工具描述和 designer skill 中。
 
 修改前端或 MCP 服务后需要重新运行 `pnpm build`，并重新加载插件。当前会话若已加载其他路径下的同名插件，不会自动使用本仓库的新构建。
 
@@ -55,17 +57,24 @@ pnpm preview  # 预览构建产物
 
 `packages/codex-plugin/skills/designer/SKILL.md` 定义打开设计器、读取文件、按选区修改、写入及确认结果的流程。编码规则维护在同目录的 `references/coding-standards.md`，开发设计器内的项目代码前读取。该规范作用于设计器虚拟项目。
 
-MCP 服务标识 `lingstyle-design`、工具标识 `open_panel` 和界面资源 URI `ui://lingstyle/panel` 保持稳定；Skill 名称为 `designer`。
+应用指整个 MCP App，设计器指应用内的编辑页面；“打开面板”仍作为打开应用的用户表达。资源 URI 和内部 `panel` 文件名保留，独立于对外工具分类。
 
-## WebMCP 示例能力
+MCP 服务标识 `lingstyle-design`、工具标识 `lingstyle_app_open` 和界面资源 URI `ui://lingstyle/panel` 保持稳定；Skill 名称为 `designer`。
 
-前端仍注册 `lingstyle_get_demo_state` 与 `lingstyle_update_demo`，用于计数器和预览颜色示例状态，不读写设计器项目源码。当前设计器页面未展示原计数器示例界面；这些工具仅用于宿主 WebMCP 联调，不是页面开发入口。调用要求宿主同时支持 WebMCP 工具注册、发现和执行。
+工具统一命名为 `lingstyle_{分类}_{功能}`，分类使用能力或资源名，功能使用动词，必要时追加操作对象（如 `get_state`）：
+
+| 分类 | 工具 | 用途 |
+| --- | --- | --- |
+| `app` | `lingstyle_app_open` | 打开 Lingstyle 应用（项目首页和设计器） |
+| `files` | `lingstyle_files_get`、`lingstyle_files_update`、`lingstyle_files_delete` | 虚拟项目文件操作 |
+| `projects` | `lingstyle_projects_list`、`lingstyle_projects_create`、`lingstyle_projects_get`、`lingstyle_projects_update`、`lingstyle_projects_delete` | 本机持久化项目管理（app-only） |
+| `bridge` | `lingstyle_bridge_connect`、`lingstyle_bridge_poll`、`lingstyle_bridge_result`、`lingstyle_bridge_disconnect` | 面板通信（app-only） |
 
 ## 设计器文件操作（MCP Server 桥接）
 
-模型可直接调用 `lingstyle_get_files`、`lingstyle_update_files`、`lingstyle_delete_files`，无需通过浏览器发现 WebMCP 文件工具。文件仍保存在当前设计器虚拟文件系统中，服务端不读写本地项目文件。
+模型可直接调用 `lingstyle_files_get`、`lingstyle_files_update`、`lingstyle_files_delete`，无需通过浏览器发现 WebMCP 文件工具。文件仍保存在当前设计器虚拟文件系统中，服务端不读写本地项目文件。
 
-面板通过 MCP App 的 `callServerTool` 连接服务端，以 app-only 内部工具长轮询领取操作，调用 `_sandbox_.helpers` 后回传结果。桥接不需要额外的 HTTP 端口。宿主必须支持 MCP App 调用 app-only 工具和并发 MCP 请求。计数器和颜色示例状态工具仍使用 WebMCP。
+面板通过 MCP App 的 `callServerTool` 连接服务端，以 app-only 内部工具长轮询领取操作，调用 `_sandbox_.helpers` 后回传结果。桥接不需要额外的 HTTP 端口。宿主必须支持 MCP App 调用 app-only 工具和并发 MCP 请求。
 
 进入项目并连接后通过 `updateModelContext` 提供 `projectId` 与操作规则。所有文件工具都必须显式提供当前项目的 `projectId`，漏传或空值会返回错误，不会自动选择面板。心跳超过 30 秒视为离线，操作超过 25 秒返回错误；超时不代表写入未执行，应读取确认后再决定是否重试。桥接连接成功不代表设计器文件接口已初始化，未就绪时会返回实际错误。
 
