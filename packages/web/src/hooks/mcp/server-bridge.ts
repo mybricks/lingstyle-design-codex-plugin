@@ -2,6 +2,7 @@ import { registerDesignerContext } from './model-context';
 import type { App } from '@modelcontextprotocol/ext-apps';
 import { createFileTools } from './file-tools';
 import { callProjectTool } from './projects';
+import { getCodexAgent } from './codex-agent';
 
 export function startServerBridge(client: App, targetProjectId: string, onProjectIdChange: (projectId: string | null) => void, onError: (message: string) => void) {
   let stopped = false;
@@ -47,8 +48,20 @@ export function startServerBridge(client: App, targetProjectId: string, onProjec
           let error: string | undefined;
           try {
             const tool = tools.find((item) => item.name === command.method);
-            if (!tool) throw new Error('Unknown file operation');
-            result = await tool.execute(command.input);
+            if (tool) {
+              result = await tool.execute(command.input);
+            } else {
+              const agent = getCodexAgent();
+              const hostTools = await agent?.getToolDefinitions();
+              console.log('hostTools', hostTools)
+              console.log('command.method', command.method)
+              if (!agent || !hostTools?.some((item) => item.name === command.method)) {
+                console.log('找不到工具')
+                throw new Error('Unknown file operation');
+              }
+              result = await agent.callTool(command.method, command.input);
+              console.log('工具执行结果', result)
+            }
           } catch (cause) { error = cause instanceof Error ? cause.message : String(cause); }
           await call('lingstyle_bridge_result', { projectId, connectionId, requestId: command.requestId, ...(error ? { error } : { result }) });
         }

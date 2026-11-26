@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { toolDefinitions } from '/Users/lianglihao/Documents/GitHub/plugin-ai/packages/tool-definitions/dist/index.js';
 import { projectIdSchema } from './projects.mjs';
 
 export function registerPanelBridge(server, projects) {
@@ -80,21 +81,31 @@ export function registerPanelBridge(server, projects) {
       panel.queue = panel.queue.filter((command) => command.requestId !== requestId);
     }
   }
-  const file = z.object({
-    path: z.string().trim().min(1).describe('设计器虚拟项目中的文件路径，与读取结果保持一致'),
-    content: z.string().describe('完整文件内容，不是 diff 或局部片段'),
-  });
-  for (const [name, description, schema] of [
-    ['lingstyle_files_get', '读取目标 Lingstyle 设计器虚拟项目的全部文件，返回包含 path 和 content 的数组。用于了解源码及确认写入或删除结果，不读取本地仓库。', {}],
-    ['lingstyle_files_update', '按路径批量创建或覆盖目标设计器的虚拟文件，不修改本地仓库。先读取现有文件并遵循编码规范；content 必须是完整内容，仅提交需变更的文件，写入后读取确认。', { files: z.array(file) }],
-    ['lingstyle_files_delete', '按 paths 批量删除目标设计器虚拟项目中的文件，不删除本地仓库文件。先读取确认目标路径，删除后再次读取确认。', { paths: z.array(z.string().trim().min(1)) }],
-  ]) {
+  for (const { name, description, parameters } of Object.values(toolDefinitions)) {
     server.registerTool(name, {
-      description: `${description} 必须提供上下文中的 projectId。`, inputSchema: { projectId, ...schema },
-      annotations: { readOnlyHint: name === 'lingstyle_files_get', destructiveHint: name !== 'lingstyle_files_get', openWorldHint: false },
+      description: `${description}\n操作当前 Lingstyle 设计器的虚拟项目，必须提供上下文中的 projectId。`,
+      inputSchema: parameters.extend({ projectId }),
     }, async ({ projectId: id, ...input }) => {
       try { return reply(await execute(id, name, input)); }
       catch (error) { return { isError: true, content: [{ type: 'text', text: error.message }] }; }
     });
   }
+
+  const file = z.object({
+    path: z.string().trim().min(1).describe('设计器虚拟项目中的文件路径，与读取结果保持一致'),
+    content: z.string().describe('完整文件内容，不是 diff 或局部片段'),
+  });
+  // for (const [name, description, schema] of [
+  //   ['lingstyle_files_get', '读取目标 Lingstyle 设计器虚拟项目的全部文件，返回包含 path 和 content 的数组。用于了解源码及确认写入或删除结果，不读取本地仓库。', {}],
+  //   ['lingstyle_files_update', '按路径批量创建或覆盖目标设计器的虚拟文件，不修改本地仓库。先读取现有文件并遵循编码规范；content 必须是完整内容，仅提交需变更的文件，写入后读取确认。', { files: z.array(file) }],
+  //   ['lingstyle_files_delete', '按 paths 批量删除目标设计器虚拟项目中的文件，不删除本地仓库文件。先读取确认目标路径，删除后再次读取确认。', { paths: z.array(z.string().trim().min(1)) }],
+  // ]) {
+  //   server.registerTool(name, {
+  //     description: `${description} 必须提供上下文中的 projectId。`, inputSchema: { projectId, ...schema },
+  //     annotations: { readOnlyHint: name === 'lingstyle_files_get', destructiveHint: name !== 'lingstyle_files_get', openWorldHint: false },
+  //   }, async ({ projectId: id, ...input }) => {
+  //     try { return reply(await execute(id, name, input)); }
+  //     catch (error) { return { isError: true, content: [{ type: 'text', text: error.message }] }; }
+  //   });
+  // }
 }

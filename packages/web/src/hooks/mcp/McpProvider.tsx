@@ -2,6 +2,7 @@ import { useLocation } from 'react-router-dom';
 import { startServerBridge } from './server-bridge';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { App as McpApp } from '@modelcontextprotocol/ext-apps';
+import { syncHostTheme } from './theme';
 
 type McpContextValue = {
   client: McpApp | null;
@@ -37,12 +38,14 @@ export function McpProvider({ children }: { children: React.ReactNode }) {
   // MCP App 连接用于项目操作、文件桥接和向当前对话发送消息。
   useEffect(() => {
     console.log('正在连接客户端…')
-    if (window.parent === window) return;
+    if (window.parent === window) return syncHostTheme();
     const app = new McpApp({ name: 'lingstyle-design', version: '0.1.0' });
     let active = true;
+    const stopHostTheme = syncHostTheme(app);
     setStatus('正在连接客户端…');
     app.connect().then(() => {
       if (active) {
+        stopHostTheme.refresh();
         setClient(app);
         setStatus('已连接客户端');
       }
@@ -53,6 +56,7 @@ export function McpProvider({ children }: { children: React.ReactNode }) {
       active = false;
       setClient(null);
       setProjectId(null);
+      stopHostTheme();
       void app.close();
     };
   }, []);

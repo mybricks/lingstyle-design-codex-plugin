@@ -42,7 +42,25 @@ pnpm preview  # 预览构建产物
 
 在 `packages/codex-plugin/skills/<skill-name>/SKILL.md` 中添加技能；需要 MCP 服务时，在插件目录中新增 `.mcp.json`，并在插件清单中添加 `mcpServers` 路径。
 
-插件清单和 `package.json` 的版本号需保持一致。插件运行依赖 `dist/server.mjs` 和 `dist/panel.html`。发布或加载前先在仓库根目录运行 `pnpm build`，再将 `packages/codex-plugin` 作为本地插件来源加载到客户端；打包分发时必须包含 `dist/`。构建后的 MCP 服务已内嵌依赖，无需在插件目录安装依赖，也无需启动 Vite。
+插件清单和 `package.json` 的版本号需保持一致。插件运行依赖 `dist/server.mjs` 和 `dist/panel.html`。在仓库根目录运行以下命令，自动构建前端和 MCP 服务，并打包到根目录的 `dist/lingstyle-design/`：
+
+```sh
+pnpm package:codex
+```
+
+产物目录可直接作为本地插件来源加载到客户端，也可整体复制分发：
+
+```text
+dist/lingstyle-design/
+  .codex-plugin/plugin.json
+  .mcp.json
+  skills/
+  dist/
+    server.mjs
+    panel.html
+```
+
+重复打包会清理并重新生成该插件产物目录。构建后的 MCP 服务已内嵌依赖，无需在插件目录安装依赖，也无需启动 Vite。开发时也可运行 `pnpm build` 后，将 `packages/codex-plugin` 作为本地插件来源加载。
 
 加载或重新加载插件后，在对话中说“打开 Lingstyle 面板”或“在右侧打开设计面板”。客户端会通过 `lingstyle_app_open` 的 MCP App 资源加载 `packages/web` 的界面。独立浏览器预览仍使用 `pnpm dev`。应用以线程内内容标签打开，依赖支持 MCP Apps 和 thread entrypoint 的客户端，普通 MCP 客户端只能获取工具结果。
 

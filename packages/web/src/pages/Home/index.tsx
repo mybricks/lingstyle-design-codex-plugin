@@ -3,6 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import styles from './Home.module.less';
 import { useMcp } from '../../hooks/mcp';
 import { callProjectTool, type Project } from '../../hooks/mcp/projects';
+import { isDevPreview } from '../../dev-preview';
+
+const previewProjects: Project[] = [
+  { id: 'preview-project', title: '示例项目', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), schemaVersion: 1, dumpPath: '' },
+];
 
 function FolderIcon() {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10H5a2 2 0 0 1-2-2Z" /></svg>;
@@ -17,6 +22,11 @@ export default function Home() {
   const savingRef = useRef(false);
   const [reload, setReload] = useState(0);
   useEffect(() => {
+    if (isDevPreview) {
+      setProjects(previewProjects);
+      setLoading(false);
+      return;
+    }
     if (!client) return;
     let active = true;
     setLoading(true);
@@ -39,6 +49,13 @@ export default function Home() {
   }
   async function createProject(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isDevPreview) {
+      const project = { ...previewProjects[0], id: `preview-${Date.now()}`, title: title.trim() };
+      setProjects((items) => [project, ...items]);
+      dialogRef.current?.close();
+      navigate(`/app?projectId=${encodeURIComponent(project.id)}`);
+      return;
+    }
     if (!title.trim() || !client || savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
@@ -59,11 +76,11 @@ export default function Home() {
       <section className={styles.layout} aria-labelledby="projects-heading">
         <header className={styles.titleBar}>
           <h1 id="projects-heading">我的项目</h1>
-          <button className={styles.addButton} type="button" onClick={openDialog} disabled={!client || loading || !!listError}><span aria-hidden="true">＋</span>添加项目</button>
+          <button className={styles.addButton} type="button" onClick={openDialog} disabled={(!client && !isDevPreview) || loading || !!listError}><span aria-hidden="true">＋</span>添加项目</button>
         </header>
         <div className={styles.content}>
           <div className={styles.sectionHeading}>项目列表<span>{projects.length}</span></div>
-          {!client ? <div className={styles.empty} role="status">{status === '浏览器预览' ? '请在插件面板中打开，以访问本机项目。' : status}</div>
+          {!client && !isDevPreview ? <div className={styles.empty} role="status">{status === '浏览器预览' ? '请在插件面板中打开，以访问本机项目。' : status}</div>
             : listError ? <div className={styles.empty}><p className={styles.error} role="alert">{listError}</p><button className={styles.secondary} onClick={() => setReload((value) => value + 1)}>重试</button></div>
             : loading ? <div className={styles.empty} role="status">正在加载项目…</div>
             : projects.length ? <ul className={styles.projects}>

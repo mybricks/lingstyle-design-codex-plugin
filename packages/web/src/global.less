@@ -14,3 +14,79 @@ html, body {
   width: 100%;
   height: 100%;
 }
+
+:root {
+  --ls-bg: #fff;
+  --ls-surface: #f5f5f5;
+  --ls-hover: #ebebeb;
+  --ls-text: #242424;
+  --ls-muted: #757575;
+  --ls-border: #e6e6e6;
+  --ls-border-hover: #ccc;
+  --ls-error: #dc3412;
+  --ls-link: #087acb;
+  --ls-backdrop: rgba(0, 0, 0, 0.4);
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --ls-bg: #212121;
+  --ls-surface: #2c2c2c;
+  --ls-hover: #383838;
+  --ls-text: #ececec;
+  --ls-muted: #aaa;
+  --ls-border: #3d3d3d;
+  --ls-border-hover: #606060;
+  --ls-error: #ff8c75;
+  --ls-link: #70bdff;
+  --ls-backdrop: rgba(0, 0, 0, 0.6);
+}
+
+body {
+  background: var(--ls-bg);
+  color: var(--ls-text);
+}
+
+a { color: var(--ls-link); }
+
+// 设计器默认只跟随系统；显式绑定宿主主题，支持客户端与系统设置不同。
+:root[data-theme='light'] {
+  --mybricks-color-primary: #FA6400;
+  --mybricks-text-color-main: #333;
+  --mybricks-text-color-hover: #FFF;
+  --mybricks-text-color-active: #FFF;
+  --mybricks-text-color-disabled: #AAA;
+  --mybricks-bg-color-main: #FFF;
+  --mybricks-bg-color-main-transparent: rgba(255, 255, 255, 0.93);
+  --mybricks-bg-color-main-transparent-light: rgba(255, 255, 255, 0.6);
+  --mybricks-bg-color-secondary: #F5F5F5;
+  --mybricks-bg-color-hover: #FDFDFD;
+  --mybricks-bg-color-active: #EEE;
+  --mybricks-bg-color-designer: #F5F5F5;
+  --mybricks-menu-bg-color: #FFF;
+  --mybricks-shadow-main: rgba(0, 0, 0, 0.2) 0 0 5px;
+  --mybricks-shadow-main-left: rgba(0, 0, 0, 0.2) -3px 0px 5px;
+  --mybricks-shadow-for-border: none;
+  --mybricks-border-color-main: #E6E6E6;
+  --mybricks-border-color-secondary: #F5F5F5;
+}
+
+:root[data-theme='dark'] {
+  --mybricks-text-color-main: #FFF;
+  --mybricks-text-color-hover: #FFF;
+  --mybricks-text-color-active: #FFF;
+  --mybricks-text-color-disabled: #CCC;
+  --mybricks-bg-color-main: #292929;
+  --mybricks-bg-color-main-transparent: rgba(0, 0, 0, 0.8);
+  --mybricks-bg-color-secondary: #383838;
+  --mybricks-bg-color-hover: #494949;
+  --mybricks-bg-color-active: #494949;
+  --mybricks-bg-color-designer: var(--mybricks-bg-color-main);
+  --mybricks-menu-bg-color: #1E1E1E;
+  --mybricks-shadow-main: 0px 3px 8px rgba(0, 0, 0, 0.35), 0px 1px 3px rgba(0, 0, 0, 0.5), inset 0px 1px 0px rgba(255, 255, 255, 0.1), inset 0px 0px 1px rgba(255, 255, 255, 0.5);
+  --mybricks-shadow-main-left: rgba(255, 255, 255, 0.8) -1px 0px 4px;
+  --mybricks-shadow-for-border: 0px 3px 8px rgba(0, 0, 0, 0.35), 0px 1px 3px rgba(0, 0, 0, 0.5), inset 0px 1px 0px rgba(255, 255, 255, 0.1), inset 0px 0px 1px rgba(255, 255, 255, 0.5);
+  --mybricks-border-color-main: #444;
+  --mybricks-border-color-secondary: #444;
+  --mybricks-bg-color-main-transparent-light: rgba(0, 0, 0, 0.6);
+}

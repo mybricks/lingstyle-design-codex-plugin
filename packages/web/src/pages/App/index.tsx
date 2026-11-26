@@ -3,22 +3,64 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useMcp } from '../../hooks/mcp'
 import { callProjectTool, type Project } from '../../hooks/mcp/projects'
 import styles from './index.module.less'
-
-// [TEMP] 临时测试
-// import { createTestAIPluginParams } from './test-ai'
+import { isDevPreview } from '../../dev-preview'
+import buildDomChipInfo from '../../helper/dom/buildDomChipInfo'
+import { formatAppConfig, updateDesignerContext } from '../../hooks/mcp/model-context'
+import { CodexAgent } from '../../hooks/mcp/codex-agent'
+import babelPlugins from './babelPlugins'
 
 const Designer = (window as any).mybricks.SPADesigner
 const AIPlugin = (window as any).MyBricksPluginAI.default
 
-
 export default function App() {
-  const designerRef = useRef(null)
-  const { client, projectId, status, setStatus } = useMcp()
+  const designerRef = useRef<{ dump: () => unknown | Promise<unknown> } | null>(null)
+  const { client, projectId, status } = useMcp()
+  // 插件只创建一次，连接回调需要读取最新的 MCP 状态。
+  const connectionRef = useRef({ client, projectId })
+  connectionRef.current = { client, projectId }
   const [searchParams] = useSearchParams()
   const targetProjectId = searchParams.get('projectId')
-  const [sending, setSending] = useState(false)
-  const sendingRef = useRef(false)
   const [loadedProject, setLoadedProject] = useState<Pick<Project, 'id' | 'title'> | null>(null)
+
+  const autoSave = useMemo(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let pendingDesigner: typeof designerRef.current = null
+    let saves = Promise.resolve()
+
+    const flush = () => {
+      if (timer === undefined) return
+      clearTimeout(timer)
+      timer = undefined
+      const designer = pendingDesigner
+      pendingDesigner = null
+      if (!designer || !client || !projectId) return
+
+      // 立即捕获当前设计器的数据，写入按编辑顺序执行。
+      const data = Promise.resolve().then(() => designer.dump())
+      // 排队期间也处理 dump 的拒绝，避免未处理的 Promise rejection。
+      void data.catch(() => {})
+      saves = saves.then(async () => {
+        const dump = await data
+        if (dump == null) throw new Error('设计器未返回有效的项目数据')
+        await callProjectTool(client, 'lingstyle_projects_update', { projectId, data: dump })
+      }).catch((error) => {
+        console.error('自动保存项目失败', error)
+      })
+    }
+
+    return {
+      schedule: () => {
+        if (isDevPreview || !client || !projectId || projectId !== targetProjectId) return
+        pendingDesigner = designerRef.current
+        if (timer !== undefined) clearTimeout(timer)
+        timer = setTimeout(flush, 500)
+      },
+      flush,
+    }
+  }, [client, projectId, targetProjectId])
+
+  // 离开页面或切换项目时，保存尚在防抖等待中的编辑。
+  useEffect(() => () => autoSave.flush(), [autoSave])
 
   useEffect(() => {
     document.title = loadedProject?.id === targetProjectId ? loadedProject.title : 'Lingstyle Design'
@@ -36,26 +78,12 @@ export default function App() {
     }
   }, [])
 
-  async function sendMessage() {
-    if (!client || !projectId || sendingRef.current) return
-    sendingRef.current = true
-    setSending(true)
-    try {
-      const result = await client.sendMessage({
-        role: 'user',
-        content: [{ type: 'text', text: '写一个 Claude 风格的登录页，入口文件为 index.tsx，仅使用原生 html 标签 + *.module.less 来实现' }],
-      })
-      setStatus(result.isError ? '客户端未接受消息，请重试' : '消息已发送')
-    } catch {
-      setStatus('消息发送失败，请重试')
-    } finally {
-      sendingRef.current = false
-      setSending(false)
-    }
-  }
-
   const aiPlugin = useMemo(() => {
+    let canvasUpdate = (_appConfig: any) => {}
     return AIPlugin({ // 这个要memo，回来处理下
+      createAgent: (options: any, _componentId: unknown, context: any) => {
+        return new CodexAgent(options, () => connectionRef.current, context.refreshVirtualFiles, designerRef)
+      },
       // promptSections,
       // user,
       // key,
@@ -77,27 +105,32 @@ export default function App() {
         // mode: 'local-iframe',
         workspace: {},
         getDependencies: () => {
-          return {}
+          // return {}
           // const dependencies = getDependencies()
-          // return {
-          //   ...dependencies,
-          //   _: {
-          //     version: '1.0.0',
-          //     module: {
-          //       defineAppConfig(appConfig) {
-          //         context.appConfig = appConfig
-          //         canvasUpdate(appConfig)
-          //       },
-          //     },
-          //     excludeFromPrompt: true,
-          //   },
-          // }
+          return {
+            // ...dependencies,
+            _: {
+              version: '1.0.0',
+              module: {
+                defineAppConfig(appConfig: any) {
+                  console.log('appConfig', appConfig)
+                  canvasUpdate(appConfig)
+                  const { client, projectId } = connectionRef.current
+                  if (client && projectId && projectId === targetProjectId) {
+                    void updateDesignerContext(client, projectId, 'app-config', formatAppConfig(appConfig)).catch((error) => {
+                      console.error('同步应用配置上下文失败', error)
+                    })
+                  }
+                },
+              },
+              excludeFromPrompt: true,
+            },
+          }
         },
-        // babelPlugins: babelPlugins({ context }),
+        babelPlugins: babelPlugins(),
         canvas: {
           update: (fn: any) => {
-            console.log('canvas.update', fn)
-            // canvasUpdate = fn
+            canvasUpdate = fn
           },
         },
         eslint: {
@@ -105,15 +138,56 @@ export default function App() {
             defineAppConfig: 'readonly',
           },
         },
-        // getUserContextMessage() {
-        //   return [formatAppConfig(context.appConfig)]
-        // },
+        initialFiles2: [
+          {
+            fileName: 'app.config.ts',
+            source: decodeURIComponent(`export default defineAppConfig({
+  viewports: [
+    { id: "desktop", label: "PC", width: 1440 },
+    { id: "tablet", label: "平板", width: 768 },
+    { id: "mobile", label: "手机", width: 390 },
+  ],
+  breakpoints: [
+    { id: "tablet", media: { maxWidth: 900 } },
+    { id: "mobile", media: { maxWidth: 600 } },
+  ],
+})
+`)
+          }
+        ]
       },
-      // ...createTestAIPluginParams()
     })
   }, [])
 
-  if (!targetProjectId || !client || !projectId) {
+  useEffect(() => {
+    if (!client || !projectId || projectId !== targetProjectId) return
+    const context = aiPlugin.controller.getContext()
+    const updateFocus = (element?: Element | null) => {
+      const canvasTag = element?.getAttribute('data-canvas-tag')
+      const match = canvasTag?.match(/^(page|popup):(.+):([^:]+)$/)
+      const text = element
+        ? match
+          ? `当前聚焦${match[1] === 'page' ? '页面' : '弹窗'}：${match[3]}\n文件路径：${match[2]}`
+          : buildDomChipInfo(element)
+        : undefined
+
+      void updateDesignerContext(client, projectId, 'focus', text ?? '').catch((error) => {
+        console.error('同步聚焦上下文失败', error)
+      })
+    }
+    const onFocus = (info?: { focusArea?: { ele?: Element | null } }) => {
+      updateFocus(info?.focusArea?.ele)
+    }
+    const dispose = context.events.on('focus', onFocus)
+    onFocus(context.currentFocus)
+
+    return () => {
+      dispose()
+      updateFocus()
+    }
+  }, [aiPlugin, client, projectId, targetProjectId])
+
+  if (!isDevPreview && (!targetProjectId || !client || !projectId)) {
     return <main style={{ padding: 24, fontFamily: 'system-ui', fontSize: 12 }}>
       <p role="status">{targetProjectId ? status : '请先选择一个项目。'}</p>
       <Link to="/">返回项目列表</Link>
@@ -126,6 +200,9 @@ export default function App() {
         key={targetProjectId}
         ref={designerRef}
         config={{
+          aiView: {
+            showDialog: false
+          },
           vibeCoding: {
             for: 'pd',
             useIframe: false,
@@ -133,9 +210,11 @@ export default function App() {
           },
           comLibLoader: async function() {
             // return ['http://localhost:20000/comlib.js']
-            return ['https://p4-ec.ecukwai.com/kos/nlav11092/vibe-coding/comlib/2.1.93/edit.4c671a322208556a.js']
+            return ['https://p4-ec.ecukwai.com/kos/nlav11092/vibe-coding/comlib/2.1.95/edit.ff11231f02c07070.js']
           },
           pageContentLoader: async function() {
+            // 本地预览不读取项目数据，返回 null 让设计器初始化空白页面。
+            if (isDevPreview || !client || !projectId) return null
             const project = await callProjectTool<Project>(client, 'lingstyle_projects_get', { projectId })
             setLoadedProject({ id: project.id, title: project.title })
             return project.data
@@ -153,14 +232,9 @@ export default function App() {
             }
           },
           plugins: [aiPlugin],
-          toolbar: () => {
-            return (
-              <button type="button" disabled={!client || !projectId || sending} onClick={sendMessage}>
-                {sending ? '发送中…' : '按钮'}
-              </button>
-            )
-          }
+          toolbar: () => <></>
         }}
+        onEdit={autoSave.schedule}
       />
     </div>
   )

@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "pnpm --filter @lingstyle/web dev",
     "build": "pnpm --filter @lingstyle/web build && pnpm --filter @lingstyle/codex-plugin build",
+    "package:codex": "pnpm build && node packages/codex-plugin/scripts/package.mjs",
     "preview": "pnpm --filter @lingstyle/web preview",
     "check": "pnpm -r check"
   }

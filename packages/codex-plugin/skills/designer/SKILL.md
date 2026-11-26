@@ -1,6 +1,6 @@
 ---
 name: designer
-description: Open the Lingstyle Design app and create, read, modify, or delete project code in its virtual filesystem. Use when the user sends or mentions the Lingstyle Design plugin, including without accompanying text, or requests page, component, layout, styling, and selected-element changes inside Lingstyle.
+description: 打开 Lingstyle Design 应用，并在设计器的虚拟项目中读取、创建、修改或删除代码，开发页面与组件。适用于用户发送或提及本插件、要求打开应用或设计面板，以及在 Lingstyle 中调整页面、组件、布局、样式或选中元素的场景。
 ---
 
 # Lingstyle 设计器
@@ -11,18 +11,16 @@ description: Open the Lingstyle Design app and create, read, modify, or delete p
 
 用户在对话中发送或引用本插件（包括仅发送插件、不附带文字）且当前没有打开 Lingstyle 应用时，默认意图是打开应用，主动调用 `lingstyle_app_open`，无需等待用户补充“打开”指令或再次确认。已有目标应用实例时直接使用，不要重复打开。用户明确说明其他意图时遵循其要求。
 
-已有目标应用实例时直接操作，不要重复调用 `lingstyle_app_open` 来传递修改指令。不要用浏览器打开 localhost 或启动开发服务器来代替插件应用。
+当前上下文中有`projectId`时直接操作应用已正常打开，不要重复调用 `lingstyle_app_open` 来打开应用。不要用浏览器打开 localhost 或启动开发服务器来代替插件应用。
 
 ## 开发设计器内的项目代码
 
 创建或修改代码前，必须阅读 [面板代码开发规范](references/coding-standards.md)，遵循其中已填写的规则。规范适用于设计器虚拟项目中的代码。
 
 1. 从当前面板上下文获取 `projectId`，每次文件工具调用都显式传入该值。缺少目标标识时请求用户打开目标设计器或提供当前面板上下文，不要猜测标识或选择其他面板。
-2. 调用 `lingstyle_files_get` 读取当前全部文件及完整内容，再定位需要修改的源码。
-3. 使用 `lingstyle_files_update` 创建或覆盖文件。`files` 中每项包含 `path` 和完整 `content`，不接受补丁；仅提交需要变更的文件。需要删除时使用 `lingstyle_files_delete` 的 `paths`。
-4. 修改或删除后再次读取文件，确认实际结果，再简要报告变更及验证情况。文件内容确认不等于界面运行验证，不要声称完成未执行的构建或视觉检查。
+2. MCP 工具调用除报错或返回 isError: true 外，都说明工具正常执行。
 
-这些 MCP 工具直接操作已打开设计器的虚拟文件系统。不要用终端或本地文件工具修改插件仓库来代替设计器内的项目操作。
+提供的 MCP 工具直接操作已打开设计器的虚拟文件系统。不要用终端或本地文件工具修改插件仓库来代替设计器内的项目操作。
 
 ## 选区与修改范围
 
