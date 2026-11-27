@@ -63,8 +63,8 @@ export default function App() {
   useEffect(() => () => autoSave.flush(), [autoSave])
 
   useEffect(() => {
-    document.title = loadedProject?.id === targetProjectId ? loadedProject.title : 'Lingstyle Design'
-    return () => { document.title = 'Lingstyle Design' }
+    document.title = loadedProject?.id === targetProjectId ? loadedProject.title : 'Lingstyle'
+    return () => { document.title = 'Lingstyle' }
   }, [loadedProject, targetProjectId])
 
   useEffect(() => {
@@ -82,6 +82,7 @@ export default function App() {
     let canvasUpdate = (_appConfig: any) => {}
     return AIPlugin({ // 这个要memo，回来处理下
       createAgent: (options: any, _componentId: unknown, context: any) => {
+        console.log("createAgent:options", options)
         return new CodexAgent(options, () => connectionRef.current, context.refreshVirtualFiles, designerRef)
       },
       // promptSections,

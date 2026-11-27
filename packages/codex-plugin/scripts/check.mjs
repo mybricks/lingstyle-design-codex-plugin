@@ -12,8 +12,19 @@ assert.ok(manifest.description?.trim(), 'Plugin description is required');
 assert.equal(manifest.skills, './skills/');
 assert.ok((await stat(new URL(manifest.skills, root))).isDirectory(), 'Skills directory is missing');
 assert.equal(manifest.mcpServers, './.mcp.json');
+assert.equal(manifest.hooks, './hooks/hooks.json');
+const hooks = await readJson(manifest.hooks);
+for (const event of ['UserPromptSubmit', 'Stop']) {
+  const handler = hooks.hooks[event][0].hooks[0];
+  assert.equal(handler.type, 'mcp_tool');
+  assert.equal(handler.server, 'lingstyle');
+  assert.equal(handler.tool, 'lingstyle_hooks');
+  assert.deepEqual(handler.input, {
+    hook_event_name: event, session_id: '${session_id}',
+  });
+}
 const mcp = await readJson(manifest.mcpServers);
-assert.equal(mcp.mcpServers['lingstyle-design'].command, 'node');
+assert.equal(mcp.mcpServers['lingstyle'].command, 'node');
 await stat(new URL('skills/designer/SKILL.md', root));
 await stat(new URL('skills/designer/references/coding-standards.md', root));
 await stat(new URL('src/server.mjs', root));

@@ -8,7 +8,7 @@ export const projectIdSchema = z.uuid().describe('已创建项目的 projectId')
 const titleSchema = z.string().trim().min(1).max(120);
 const reply = (value) => ({ content: [{ type: 'text', text: JSON.stringify(value) }] });
 
-export function createProjectStore(directory = process.env.LINGSTYLE_DATA_DIR || join(homedir(), '.lingstyle-design')) {
+export function createProjectStore(directory = process.env.LINGSTYLE_DATA_DIR || join(homedir(), '.lingstyle')) {
   const root = join(resolve(directory), 'projects');
   const pathFor = (id) => join(root, projectIdSchema.parse(id));
   const dumpPath = './dump.json';

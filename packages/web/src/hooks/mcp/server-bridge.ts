@@ -1,29 +1,15 @@
 import { registerDesignerContext } from './model-context';
 import type { App } from '@modelcontextprotocol/ext-apps';
-import { createFileTools } from './file-tools';
-import { callProjectTool } from './projects';
 import { getCodexAgent } from './codex-agent';
 
-export function startServerBridge(client: App, targetProjectId: string, onProjectIdChange: (projectId: string | null) => void, onError: (message: string) => void) {
+export function startServerBridge(client: App, targetProjectId: string, sessionId: string, onProjectIdChange: (projectId: string | null) => void, onError: (message: string) => void) {
   let stopped = false;
   const projectId = targetProjectId;
   let connectionId: string | undefined;
   let unregisterContext: (() => void) | undefined;
-  const tools = createFileTools(async () => {
-    if (stopped) throw new Error('项目连接已关闭，无法保存设计器数据');
-    const designer = (window as Window & {
-      __IS_AICODE__?: { designerRef?: { current: { dump: () => unknown | Promise<unknown> } | null } };
-    }).__IS_AICODE__?.designerRef?.current;
-    if (typeof designer?.dump !== 'function') {
-      throw new Error('设计器尚未就绪，无法保存项目');
-    }
-    const data = await designer.dump();
-    if (stopped) throw new Error('项目连接已关闭，无法保存设计器数据');
-    if (data === undefined || data === null) throw new Error('设计器未返回有效的项目数据');
-    await callProjectTool(client, 'lingstyle_projects_update', { projectId, data });
-  });
+
   async function call(name: string, args: Record<string, unknown>) {
-    const result = await client.callServerTool({ name, arguments: args });
+    const result = await client.callServerTool({ name, arguments: { ...args, sessionId } });
     if (result.isError) throw new Error(JSON.stringify(result.content));
     const block = result.content.find((item) => item.type === 'text');
     if (!block || block.type !== 'text') throw new Error('Missing bridge response');
@@ -32,8 +18,11 @@ export function startServerBridge(client: App, targetProjectId: string, onProjec
   async function run() {
     while (!stopped) {
       try {
-        connectionId = (await call('lingstyle_bridge_connect', { projectId })).connectionId;
+        const connection = await call('lingstyle_bridge_connect', { projectId });
+        connectionId = connection.connectionId;
+        console.log('connection', connection)
         if (stopped) break;
+        // console.log('[Lingstyle tool extra]', 'lingstyle_bridge_connect', connection.extra);
         if (!connectionId) throw new Error('Missing connectionId');
         const context = registerDesignerContext(client, projectId);
         unregisterContext = context.dispose;
@@ -44,12 +33,13 @@ export function startServerBridge(client: App, targetProjectId: string, onProjec
           const { command } = await call('lingstyle_bridge_poll', { projectId, connectionId });
           if (stopped) break;
           if (!command) continue;
+          console.log('[Lingstyle tool 🚀]', command);
           let result: unknown;
           let error: string | undefined;
           try {
-            const tool = tools.find((item) => item.name === command.method);
-            if (tool) {
-              result = await tool.execute(command.input);
+            if (command.method === 'lingstyle_hooks') {
+              console.log('[Lingstyle lifecycle]', command.input.hook_event_name, command.input);
+              result = {};
             } else {
               const agent = getCodexAgent();
               const hostTools = await agent?.getToolDefinitions();

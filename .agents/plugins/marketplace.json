@@ -5,7 +5,7 @@
   },
   "plugins": [
     {
-      "name": "lingstyle-design",
+      "name": "lingstyle",
       "source": {
         "source": "local",
         "path": "./packages/codex-plugin"

@@ -1,0 +1,35 @@
+{
+  "description": "Forward turn lifecycle events to connected Lingstyle panels for console logging.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "lingstyle",
+            "tool": "lingstyle_hooks",
+            "input": {
+              "hook_event_name": "UserPromptSubmit",
+              "session_id": "${session_id}"
+            }
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "lingstyle",
+            "tool": "lingstyle_hooks",
+            "input": {
+              "hook_event_name": "Stop",
+              "session_id": "${session_id}"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

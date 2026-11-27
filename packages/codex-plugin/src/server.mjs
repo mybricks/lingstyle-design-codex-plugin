@@ -24,8 +24,8 @@ registerPanelBridge(server, projects);
 
 server.registerResource('panel', uri, {
   mimeType,
-  title: 'Lingstyle Design',
-  description: 'Lingstyle Design 应用的 MCP App 界面资源，由 lingstyle_app_open 加载；项目源码通过文件工具读取。',
+  title: 'Lingstyle 应用',
+  description: 'Lingstyle 应用的 MCP App 界面资源，由 lingstyle_app_open 加载；项目源码通过文件工具读取。',
 }, async () => ({
   contents: [{
     uri,
@@ -47,17 +47,21 @@ server.registerResource('panel', uri, {
 }));
 
 server.registerTool('lingstyle_app_open', {
-  title: '打开 Lingstyle Design',
-  description: '打开 Lingstyle Design 应用，提供项目首页和可视化设计器，用于页面、组件和样式开发。用户在对话中发送或引用本插件且当前没有打开 Lingstyle 应用时，默认主动调用本工具，包括仅发送插件、不附带文字的情况，无需确认；用户明确说明其他意图时遵循其要求。已有目标应用实例时直接使用，不要重复打开。本工具不执行代码修改，文件接口是否就绪以文件工具结果为准。',
+  title: '打开 Lingstyle',
+  description: '打开 Lingstyle 应用，提供项目首页和可视化设计器，用于页面、组件和样式开发。用户在对话中发送或引用本插件且当前没有打开 Lingstyle 应用时，默认主动调用本工具，包括仅发送插件、不附带文字的情况，无需确认；用户明确说明其他意图时遵循其要求。已有目标应用实例时直接使用，不要重复打开。本工具不执行代码修改，文件接口是否就绪以文件工具结果为准。',
   inputSchema: {},
   annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   _meta: {
     ui: { resourceUri: uri },
     'openai/ui': { entrypoints: [{ type: 'thread' }] },
   },
-}, async () => ({
-  content: [{ type: 'text', text: 'Lingstyle Design 应用已准备就绪。' }],
-  structuredContent: { title: 'Lingstyle Design' },
-}));
+}, async (_input, extra) => {
+  return {
+    content: [{ type: 'text', text: 'Lingstyle 应用已准备就绪。' }],
+    structuredContent: {
+      sessionId: extra._meta.sessionId
+    },
+  };
+});
 
 await server.connect(new StdioServerTransport());

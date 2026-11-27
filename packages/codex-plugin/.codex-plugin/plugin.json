@@ -1,11 +1,12 @@
 {
-  "name": "lingstyle-design",
+  "name": "lingstyle",
   "version": "0.1.0",
   "description": "Open the Lingstyle visual designer and develop pages and components in its virtual project files.",
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",
+  "hooks": "./hooks/hooks.json",
   "interface": {
-    "displayName": "Lingstyle Design",
+    "displayName": "Lingstyle",
     "shortDescription": "Visual design and project code editing",
     "developerName": "Lingstyle",
     "category": "Design"

@@ -70,7 +70,7 @@ export default function Home() {
   return (
     <main className={styles.page}>
       <aside className={styles.sidebar}>
-        <div className={styles.brand}><span className={styles.logo}>L</span>Lingstyle Design</div>
+        <div className={styles.brand}><span className={styles.logo}>L</span>Lingstyle</div>
         <div className={styles.navItem}><FolderIcon />我的项目</div>
       </aside>
       <section className={styles.layout} aria-labelledby="projects-heading">
