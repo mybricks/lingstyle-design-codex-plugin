@@ -21,6 +21,42 @@ export default function App() {
   const [searchParams] = useSearchParams()
   const targetProjectId = searchParams.get('projectId')
   const [loadedProject, setLoadedProject] = useState<Pick<Project, 'id' | 'title'> | null>(null)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
+  const exportPending = useRef(false)
+
+  const exportProject = async () => {
+    if (exportPending.current) return
+    exportPending.current = true
+    setExporting(true)
+    setExportError('')
+    try {
+      if (!client?.getHostCapabilities()?.downloadFile) throw new Error('当前宿主不支持文件下载')
+      if (!designerRef.current) throw new Error('设计器尚未就绪')
+      const data = await designerRef.current.dump()
+      if (data == null) throw new Error('设计器未返回有效的项目数据')
+      const text = typeof data === 'string' ? data : JSON.stringify(data)
+      if (text === undefined) throw new Error('项目数据无法导出为 JSON')
+      const title = loadedProject?.id === targetProjectId ? loadedProject.title : 'project'
+      const filename = `${title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim() || 'project'}_${Date.now()}.ui`
+      const result = await client.downloadFile({
+        contents: [{
+          type: 'resource',
+          resource: {
+            uri: `file:///${encodeURIComponent(filename)}`,
+            mimeType: 'application/json',
+            text,
+          },
+        }],
+      })
+      if (result.isError) throw new Error('下载未完成，可能已取消或被宿主拒绝')
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : '导出失败，请重试')
+    } finally {
+      exportPending.current = false
+      setExporting(false)
+    }
+  }
 
   const autoSave = useMemo(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -233,7 +269,12 @@ export default function App() {
             }
           },
           plugins: [aiPlugin],
-          toolbar: () => <></>
+          toolbar: () => <div className={styles.toolbar}>
+            <button className={styles.exportButton} type="button" disabled={exporting} onClick={() => void exportProject()}>
+              {exporting ? '正在导出…' : '导出'}
+            </button>
+            {exportError && <span role="alert">{exportError}</span>}
+          </div>
         }}
         onEdit={autoSave.schedule}
       />

@@ -48,12 +48,21 @@ pnpm preview  # 预览构建产物
 pnpm package:codex
 ```
 
+将编译产物导出到同级的 `lingstyle-design-codex-plugin-package` 目录（本机为 `/Users/lianglihao/Documents/GitHub/lingstyle-design-codex-plugin-package`），运行：
+
+```sh
+pnpm package:codex:export
+```
+
+该命令会先构建前端和 MCP 服务，再将插件文件直接写入目标目录根层级。重复执行会替换 `.codex-plugin/`、`.mcp.json`、`skills/`、`hooks/` 和 `dist/`，并生成官方可移植格式的 `plugin.json` 和 `mcp.json`（含 stdio 类型及 `${PLUGIN_ROOT}` 路径），保留目标目录的 `.git` 及其他文件。OpenAI 展示信息和钩子配置位于 `extensions.com.openai`，同时保留 Codex 兼容清单，无需额外安装依赖。
+
 产物目录可直接作为本地插件来源加载到客户端，也可整体复制分发：
 
 ```text
 dist/lingstyle/
   .codex-plugin/plugin.json
   .mcp.json
+  hooks/hooks.json
   skills/
   dist/
     server.mjs

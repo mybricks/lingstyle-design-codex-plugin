@@ -11,6 +11,7 @@
     "dev": "pnpm --filter @lingstyle/web dev",
     "build": "pnpm --filter @lingstyle/web build && pnpm --filter @lingstyle/codex-plugin build",
     "package:codex": "pnpm build && node packages/codex-plugin/scripts/package.mjs",
+    "package:codex:export": "pnpm build && node packages/codex-plugin/scripts/package.mjs --export",
     "preview": "pnpm --filter @lingstyle/web preview",
     "check": "pnpm -r check"
   }
