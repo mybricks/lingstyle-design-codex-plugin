@@ -3,10 +3,12 @@ import { startServerBridge } from './server-bridge';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { App as McpApp } from '@modelcontextprotocol/ext-apps';
 import { syncHostTheme } from './theme';
+import { registerDesignerContext } from './model-context';
 
 type McpContextValue = {
   client: McpApp | null;
   projectId: string | null;
+  sessionId: string | null;
   status: string;
   setStatus: React.Dispatch<React.SetStateAction<string>>;
 };
@@ -27,14 +29,22 @@ export function McpProvider({ children }: { children: React.ReactNode }) {
     if (!client || !targetProjectId || !sessionId) return;
     let active = true;
     setStatus('正在连接项目…');
-    const stop = startServerBridge(client, targetProjectId, sessionId, (id) => {
+    const stop = startServerBridge(client, sessionId, (connected) => {
       if (active) {
-        setProjectId(id);
-        if (id) setStatus('项目已连接');
+        setProjectId(connected ? targetProjectId : null);
+        if (connected) setStatus('项目已连接');
       }
     }, (message) => { if (active) setStatus(message); });
     return () => { active = false; setProjectId(null); stop(); };
   }, [client, targetProjectId, sessionId]);
+
+  // 首页也发布项目状态，避免离开设计器后仍沿用旧项目上下文。
+  useEffect(() => {
+    if (!client || !sessionId) return;
+    const context = registerDesignerContext(client, sessionId, targetProjectId);
+    void context.ready.catch((error) => console.error('同步项目上下文失败', error));
+    return context.dispose;
+  }, [client, sessionId, targetProjectId]);
 
   // MCP App 连接用于项目操作、文件桥接和向当前对话发送消息。
   useEffect(() => {
@@ -71,7 +81,7 @@ export function McpProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <McpContext.Provider value={{ client, projectId: projectId === targetProjectId ? projectId : null, status, setStatus }}>
+    <McpContext.Provider value={{ client, sessionId, projectId: projectId === targetProjectId ? projectId : null, status, setStatus }}>
       {children}
     </McpContext.Provider>
   );

@@ -84,17 +84,17 @@ MCP 服务标识 `lingstyle`、工具标识 `lingstyle_app_open` 和界面资源
 | 分类 | 工具 | 用途 |
 | --- | --- | --- |
 | `app` | `lingstyle_app_open` | 打开 Lingstyle 应用（项目首页和设计器） |
-| `files` | `lingstyle_files_get`、`lingstyle_files_update`、`lingstyle_files_delete` | 虚拟项目文件操作 |
+| `files` | `read_file`、`write_file`、`delete_file` | 虚拟项目文件操作 |
 | `projects` | `lingstyle_projects_list`、`lingstyle_projects_create`、`lingstyle_projects_get`、`lingstyle_projects_update`、`lingstyle_projects_delete` | 本机持久化项目管理（app-only） |
 | `bridge` | `lingstyle_bridge_connect`、`lingstyle_bridge_poll`、`lingstyle_bridge_result`、`lingstyle_bridge_disconnect` | 面板通信（app-only） |
 
 ## 设计器文件操作（MCP Server 桥接）
 
-模型可直接调用 `lingstyle_files_get`、`lingstyle_files_update`、`lingstyle_files_delete`，无需通过浏览器发现 WebMCP 文件工具。文件仍保存在当前设计器虚拟文件系统中，服务端不读写本地项目文件。
+模型可直接调用 `read_file`、`write_file`、`delete_file`，无需通过浏览器发现 WebMCP 文件工具。文件仍保存在当前设计器虚拟文件系统中，服务端不读写本地项目文件。
 
 面板通过 MCP App 的 `callServerTool` 连接服务端，以 app-only 内部工具长轮询领取操作，调用 `_sandbox_.helpers` 后回传结果。桥接不需要额外的 HTTP 端口。宿主必须支持 MCP App 调用 app-only 工具和并发 MCP 请求。
 
-进入项目并连接后通过 `updateModelContext` 提供 `projectId` 与操作规则。所有文件工具都必须显式提供当前项目的 `projectId`，漏传或空值会返回错误，不会自动选择面板。心跳超过 30 秒视为离线，操作超过 25 秒返回错误；超时不代表写入未执行，应读取确认后再决定是否重试。桥接连接成功不代表设计器文件接口已初始化，未就绪时会返回实际错误。
+应用连接后通过 `updateModelContext` 提供 `sessionId` 与当前项目状态：已选择项目时说明 `projectId` 用于项目存储操作；首页或缺少 `projectId` 时提示用户先选择或创建项目，返回首页时替换旧项目上下文。设计器工具从宿主调用元数据读取 `sessionId`（兼容 `openai/session`），不需要传入 `projectId`；缺少会话标识时返回错误。心跳超过 30 秒视为离线，操作超过 25 秒返回错误；超时不代表写入未执行，应读取确认后再决定是否重试。桥接连接成功不代表设计器文件接口已初始化，未就绪时会返回实际错误。
 
 运行 `pnpm check`、`pnpm build`、`pnpm --filter @lingstyle/codex-plugin test` 验证。重新加载插件并打开设计器后，在同一会话要求读取文件，再修改一个文件并读取确认。自动测试验证了服务端与模拟面板之间的路由、读写删除、多面板保护、错误回传和断连；实际桌面宿主仍需完成上述联调。
 
@@ -106,4 +106,4 @@ MCP 服务标识 `lingstyle`、工具标识 `lingstyle_app_open` 和界面资源
 
 首页不使用浏览器本地存储；独立 Vite 预览不连接 MCP，需在插件面板验证真实项目操作。此前 localStorage 中的演示项目不会自动迁移。此阶段持久化项目记录及接口传入的 data，尚未接入设计器画布的快照保存/恢复。
 
-桥接仅在 `/app?projectId=...` 下连接，使用已有项目 ID，不再生成临时项目 ID。同一 MCP 服务内，同一项目同时只允许一个活跃编辑连接；内部 `connectionId` 防止旧连接的延迟清理影响新连接，文件工具只需传 `projectId`。不同 MCP 服务进程的桥接连接彼此独立。
+桥接仅在设计器路由下连接，建联、轮询、结果回传和断联按 `sessionId` 路由，与项目存储无关。同一 MCP 服务内，同一会话同时只允许一个活跃编辑连接；内部 `connectionId` 防止旧连接的延迟清理影响新连接。项目加载和保存继续通过 `projectId` 调用 projects CRUD。不同 MCP 服务进程的桥接连接彼此独立。

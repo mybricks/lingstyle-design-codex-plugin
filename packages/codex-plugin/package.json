@@ -6,7 +6,7 @@
   "scripts": {
     "check": "node scripts/check.mjs",
     "build": "node scripts/build.mjs",
-    "test": "node scripts/smoke.mjs"
+    "test": "node scripts/model-context-smoke.mjs && node scripts/smoke.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

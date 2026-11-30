@@ -1,12 +1,9 @@
-import { registerDesignerContext } from './model-context';
 import type { App } from '@modelcontextprotocol/ext-apps';
 import { getCodexAgent } from './codex-agent';
 
-export function startServerBridge(client: App, targetProjectId: string, sessionId: string, onProjectIdChange: (projectId: string | null) => void, onError: (message: string) => void) {
+export function startServerBridge(client: App, sessionId: string, onConnectionChange: (connected: boolean) => void, onError: (message: string) => void) {
   let stopped = false;
-  const projectId = targetProjectId;
   let connectionId: string | undefined;
-  let unregisterContext: (() => void) | undefined;
 
   async function call(name: string, args: Record<string, unknown>) {
     const result = await client.callServerTool({ name, arguments: { ...args, sessionId } });
@@ -18,19 +15,15 @@ export function startServerBridge(client: App, targetProjectId: string, sessionI
   async function run() {
     while (!stopped) {
       try {
-        const connection = await call('lingstyle_bridge_connect', { projectId });
+        const connection = await call('lingstyle_bridge_connect', {});
         connectionId = connection.connectionId;
         console.log('connection', connection)
         if (stopped) break;
         // console.log('[Lingstyle tool extra]', 'lingstyle_bridge_connect', connection.extra);
         if (!connectionId) throw new Error('Missing connectionId');
-        const context = registerDesignerContext(client, projectId);
-        unregisterContext = context.dispose;
-        await context.ready;
-        if (stopped) break;
-        onProjectIdChange(projectId);
+        onConnectionChange(true);
         while (!stopped) {
-          const { command } = await call('lingstyle_bridge_poll', { projectId, connectionId });
+          const { command } = await call('lingstyle_bridge_poll', { connectionId });
           if (stopped) break;
           if (!command) continue;
           console.log('[Lingstyle tool 🚀]', command);
@@ -39,6 +32,8 @@ export function startServerBridge(client: App, targetProjectId: string, sessionI
           try {
             if (command.method === 'lingstyle_hooks') {
               console.log('[Lingstyle lifecycle]', command.input.hook_event_name, command.input);
+              const agent = getCodexAgent();
+              await agent?.callLifecycleHook(String(command.input.hook_event_name ?? ''), command.input);
               result = {};
             } else {
               const agent = getCodexAgent();
@@ -53,18 +48,16 @@ export function startServerBridge(client: App, targetProjectId: string, sessionI
               console.log('工具执行结果', result)
             }
           } catch (cause) { error = cause instanceof Error ? cause.message : String(cause); }
-          await call('lingstyle_bridge_result', { projectId, connectionId, requestId: command.requestId, ...(error ? { error } : { result }) });
+          await call('lingstyle_bridge_result', { connectionId, requestId: command.requestId, ...(error ? { error } : { result }) });
         }
       } catch (error) {
         if (!stopped) {
           console.error('Lingstyle MCP bridge disconnected', error);
-          onError(error instanceof Error ? error.message : '项目连接失败');
+          onError(error instanceof Error ? error.message : '会话连接失败');
         }
       } finally {
-        unregisterContext?.();
-        unregisterContext = undefined;
-        onProjectIdChange(null);
-        if (connectionId) await call('lingstyle_bridge_disconnect', { projectId, connectionId }).catch(() => {});
+        onConnectionChange(false);
+        if (connectionId) await call('lingstyle_bridge_disconnect', { connectionId }).catch(() => {});
         connectionId = undefined;
       }
       if (!stopped) await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -73,8 +66,7 @@ export function startServerBridge(client: App, targetProjectId: string, sessionI
   void run();
   return () => {
     stopped = true;
-    unregisterContext?.();
-    onProjectIdChange(null);
-    if (connectionId) void call('lingstyle_bridge_disconnect', { projectId, connectionId }).catch(() => {});
+    onConnectionChange(false);
+    if (connectionId) void call('lingstyle_bridge_disconnect', { connectionId }).catch(() => {});
   };
 }

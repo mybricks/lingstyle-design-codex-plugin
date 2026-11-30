@@ -4,49 +4,49 @@ export type DesignerContextTag = { title: string; text: string }
 export type DesignerInlineReference = DesignerContextTag & { uri?: string }
 
 type DesignerContext = {
-  projectId: string
+  sessionId: string
   setContent: (source: string, content: string) => Promise<void>
 }
 
 const contexts = new WeakMap<App, DesignerContext>()
+const submissions = new WeakMap<App, Promise<void>>()
 
 /** 按来源替换外部上下文；空字符串移除该来源，始终保留内置项目信息。 */
-export function updateDesignerContext(client: App, projectId: string, source: string, content: string) {
+export function updateDesignerContext(client: App, sessionId: string, source: string, content: string) {
   const context = contexts.get(client)
-  if (!context || context.projectId !== projectId) return Promise.resolve()
+  if (!context || context.sessionId !== sessionId) return Promise.resolve()
   return context.setContent(source, content)
 }
 
-// 所有来源共用提交队列，避免更新互相覆盖或乱序。
-export function registerDesignerContext(client: App, projectId: string) {
+// 同一客户端跨项目共用提交队列，确保旧项目的在途更新先于新状态完成。
+export function registerDesignerContext(client: App, sessionId: string, projectId: string | null) {
   const sources = new Map<string, string>()
   let active = true
-  let pending = Promise.resolve()
 
   function sync() {
     const content = [
       {
         type: 'text' as const,
         text: [
-          `项目 projectId: ${projectId}。调用文件工具时使用此 projectId。设计器文件接口是否就绪以工具返回结果为准。`,
+          `Lingstyle 应用已连接到对话 sessionId: ${sessionId}。`,
+          projectId
+            ? `当前选择的项目 projectId: ${projectId}。读取、更新、删除已保存项目时通过 projects 工具传入此 projectId；创建项目时由服务端生成 ID。设计器工具通过当前对话 sessionId 自动路由，无需传入 projectId。选择项目不代表设计器文件接口已就绪，是否就绪以工具返回结果为准。`
+            : '当前未选择项目，缺少 projectId。请提示用户先在 Lingstyle 应用中选择或创建项目，再进行设计器文件操作；不要沿用历史上下文中的 projectId，也不要猜测项目标识。',
           ...sources.values(),
         ].join('\n\n'),
         annotations: { audience: ['assistant' as const] },
       },
     ]
-    console.log(111, content)
-    const request = pending.then(async () => {
-      console.log(222, content)
+    const request = (submissions.get(client) ?? Promise.resolve()).then(async () => {
       if (!active) return
-      console.log(333, content)
       await client.updateModelContext({ content })
     })
-    pending = request.catch(() => {})
+    submissions.set(client, request.catch(() => {}))
     return request
   }
 
   const context: DesignerContext = {
-    projectId,
+    sessionId,
     setContent(source, content) {
       if (content.length) sources.set(source, content)
       else sources.delete(source)

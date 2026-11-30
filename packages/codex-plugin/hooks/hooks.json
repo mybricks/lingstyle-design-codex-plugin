@@ -1,21 +1,6 @@
 {
-  "description": "Forward turn lifecycle events to connected Lingstyle panels for console logging.",
+  "description": "Forward conversation running and stopped lifecycle events to connected Lingstyle panels.",
   "hooks": {
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "mcp_tool",
-            "server": "lingstyle",
-            "tool": "lingstyle_hooks",
-            "input": {
-              "hook_event_name": "UserPromptSubmit",
-              "session_id": "${session_id}"
-            }
-          }
-        ]
-      }
-    ],
     "Stop": [
       {
         "hooks": [
@@ -25,6 +10,36 @@
             "tool": "lingstyle_hooks",
             "input": {
               "hook_event_name": "Stop",
+              "session_id": "${session_id}"
+            }
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "lingstyle",
+            "tool": "lingstyle_hooks",
+            "input": {
+              "hook_event_name": "Interrupt",
+              "session_id": "${session_id}"
+            }
+          }
+        ]
+      }
+    ],
+    "PreModelRequest": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "lingstyle",
+            "tool": "lingstyle_hooks",
+            "input": {
+              "hook_event_name": "PreModelRequest",
               "session_id": "${session_id}"
             }
           }

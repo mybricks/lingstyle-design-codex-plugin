@@ -686,6 +686,7 @@ describe('游客角色测试', () => {
 
 ### 路由使用
 对于路由，我们提供 `Routes`、`Route`、`useNavigate`、`useLocation`、`useParams` 实现。
+路由、页面跳转必须使用 mybricks 提供的组件、hooks实现。
 
 ```tsx
 import { comRef, appRef, Routes, Route, useNavigate, useLocation, useParams } from 'mybricks';

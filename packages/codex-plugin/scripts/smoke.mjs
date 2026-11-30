@@ -24,7 +24,7 @@ try {
   assert.ok(tool, 'lingstyle_app_open must be discoverable');
   const uri = tool._meta.ui.resourceUri;
   assert.equal(tool._meta['openai/ui'].entrypoints[0].type, 'thread');
-  const result = await client.callTool({ name: 'lingstyle_app_open', arguments: {} });
+  const result = await client.callTool({ name: 'lingstyle_app_open', arguments: {}, _meta: { sessionId: 'session-one' } });
   assert.ok(!result.isError);
   const { contents } = await client.readResource({ uri });
   assert.equal(contents[0].mimeType, 'text/html;profile=mcp-app');
@@ -32,10 +32,11 @@ try {
   assert.match(contents[0].text, /<script/);
   assert.doesNotMatch(contents[0].text, /(?:src|href)="\/?assets\//);
   const json = (result) => JSON.parse(result.content.find((block) => block.type === 'text').text);
+  const sessionId = 'session-one';
   const leases = new Map();
-  const call = (name, args = {}) => client.callTool({ name, arguments: {
-    ...(name.startsWith('lingstyle_bridge_') && name !== 'lingstyle_bridge_connect' ? { connectionId: leases.get(args.projectId) } : {}), ...args,
-  } });
+  const call = (name, args = {}, session = sessionId) => client.callTool({ name, arguments: {
+    ...(name.startsWith('lingstyle_bridge_') ? { sessionId: session, ...(name !== 'lingstyle_bridge_connect' ? { connectionId: leases.get(session) } : {}) } : {}), ...args,
+  }, _meta: { sessionId: session } });
   assert.deepEqual(json(await call('lingstyle_projects_list')), []);
   assert.ok((await call('lingstyle_projects_create', { title: '   ' })).isError);
   const project = json(await call('lingstyle_projects_create', { title: '  First project  ' }));
@@ -72,59 +73,56 @@ try {
     }));
     assert.deepEqual(json(await freshClient.callTool({ name: 'lingstyle_projects_get', arguments: { projectId } })), updated);
   } finally { await freshClient.close(); }
-  assert.ok((await call('lingstyle_bridge_connect', {})).isError);
-  const connection = json(await call('lingstyle_bridge_connect', { projectId }));
-  leases.set(projectId, connection.connectionId);
-  assert.equal(connection.projectId, projectId);
-  assert.ok((await call('lingstyle_bridge_connect', { projectId })).isError, 'Duplicate project connections must fail');
-  for (const name of ['lingstyle_files_get', 'lingstyle_files_update', 'lingstyle_files_delete']) {
-    assert.ok(tools.some((tool) => tool.name === name));
+  assert.ok((await client.callTool({ name: 'lingstyle_bridge_connect', arguments: {} })).isError);
+  assert.ok((await call('lingstyle_bridge_connect', { sessionId: 'wrong-session' })).isError);
+  const connection = json(await call('lingstyle_bridge_connect'));
+  leases.set(sessionId, connection.connectionId);
+  assert.equal(connection.sessionId, sessionId);
+  assert.equal('projectId' in connection, false);
+  assert.ok((await call('lingstyle_bridge_connect')).isError, 'Duplicate session connections must fail');
+  for (const tool of tools.filter(({ name }) => !name.startsWith('lingstyle_projects_'))) {
+    assert.equal('projectId' in (tool.inputSchema.properties ?? {}), false);
   }
-  assert.ok((await call('lingstyle_files_get')).isError, 'No panel must fail');
-  for (const [name, args] of [
-    ['lingstyle_files_get', {}],
-    ['lingstyle_files_update', { files: [] }],
-    ['lingstyle_files_delete', { paths: [] }],
-  ]) {
-    assert.ok(tools.find((tool) => tool.name === name).inputSchema.required.includes('projectId'));
-    for (const id of [undefined, '', '   ']) {
-      const result = await call(name, { ...args, ...(id === undefined ? {} : { projectId: id }) });
-      assert.ok(result.isError, `${name} must reject missing/empty projectId even with one live panel`);
-      assert.match(result.content.find((block) => block.type === 'text').text, /projectId/);
-    }
-  }
-  assert.ok((await call('lingstyle_files_get', { projectId: 'unknown-panel' })).isError);
-
+  assert.ok((await client.callTool({ name: 'read_file', arguments: { path: 'index.tsx' } })).isError, 'Missing session metadata must fail');
+  assert.ok((await call('read_file', { path: 'index.tsx' }, 'unknown-session')).isError);
   for (const [method, input, expected] of [
-    ['lingstyle_files_get', {}, [{ path: 'index.tsx', content: 'hello' }]],
-    ['lingstyle_files_update', { files: [{ path: 'index.tsx', content: 'updated' }] }, { paths: ['index.tsx'] }],
-    ['lingstyle_files_delete', { paths: ['index.tsx'] }, { paths: ['index.tsx'] }],
+    ['read_file', { path: 'index.tsx' }, { output: 'hello' }],
+    ['write_file', { path: 'index.tsx', content: 'updated' }, { output: 'saved' }],
+    ['delete_file', { paths: ['index.tsx'] }, { output: 'deleted' }],
   ]) {
-    const operation = call(method, { projectId, ...input });
-    const { command } = json(await call('lingstyle_bridge_poll', { projectId }));
+    const operation = call(method, input);
+    const { command } = json(await call('lingstyle_bridge_poll'));
     assert.equal(command.method, method);
+    assert.equal(command.sessionId, sessionId);
     assert.deepEqual(command.input, input);
-    await call('lingstyle_bridge_result', { projectId, requestId: command.requestId, result: expected });
+    await call('lingstyle_bridge_result', { requestId: command.requestId, result: expected });
     assert.deepEqual(json(await operation), expected);
   }
-  const other = json(await call('lingstyle_projects_create', { title: 'Other project' }));
-  const second = json(await call('lingstyle_bridge_connect', { projectId: other.id }));
-  leases.set(second.projectId, second.connectionId);
-  assert.ok((await call('lingstyle_files_get')).isError, 'Multiple panels require a target');
-  const operation = call('lingstyle_files_get', { projectId });
-  const { command } = json(await call('lingstyle_bridge_poll', { projectId }));
-  assert.equal(json(await call('lingstyle_bridge_result', { projectId: second.projectId, requestId: command.requestId, result: [] })).accepted, false);
-  await call('lingstyle_bridge_result', { projectId, requestId: command.requestId, error: '设计器尚未就绪' });
+  const secondSession = 'session-two';
+  const second = json(await call('lingstyle_bridge_connect', {}, secondSession));
+  leases.set(secondSession, second.connectionId);
+  const operation = call('read_file', { path: 'index.tsx' });
+  const { command } = json(await call('lingstyle_bridge_poll'));
+  assert.equal(json(await call('lingstyle_bridge_result', { requestId: command.requestId, result: [] }, secondSession)).accepted, false);
+  await call('lingstyle_bridge_result', { requestId: command.requestId, error: '设计器尚未就绪' });
   assert.ok((await operation).isError, 'Panel errors must reach the model');
-  const interrupted = call('lingstyle_files_get', { projectId });
-  await call('lingstyle_bridge_poll', { projectId });
-  await call('lingstyle_bridge_disconnect', { projectId });
+  for (const event of ['PreModelRequest', 'Stop', 'Interrupt']) {
+    const hook = call('lingstyle_hooks', { hook_event_name: event, session_id: secondSession });
+    const hookCommand = json(await call('lingstyle_bridge_poll', {}, secondSession)).command;
+    assert.equal(hookCommand.method, 'lingstyle_hooks');
+    assert.equal(hookCommand.input.hook_event_name, event);
+    await call('lingstyle_bridge_result', { requestId: hookCommand.requestId, result: {} }, secondSession);
+    assert.deepEqual(json(await hook), {});
+  }
+  const interrupted = call('read_file', { path: 'index.tsx' });
+  await call('lingstyle_bridge_poll');
+  await call('lingstyle_bridge_disconnect');
   assert.ok((await interrupted).isError, 'Disconnect must reject pending operations');
-  await call('lingstyle_bridge_disconnect', second);
-  const reconnected = json(await call('lingstyle_bridge_connect', { projectId }));
-  assert.equal(json(await call('lingstyle_bridge_disconnect', { projectId, connectionId: connection.connectionId })).disconnected, false);
-  leases.set(projectId, reconnected.connectionId);
-  assert.equal(json(await call('lingstyle_bridge_disconnect', { projectId })).disconnected, true);
+  await call('lingstyle_bridge_disconnect', {}, secondSession);
+  const reconnected = json(await call('lingstyle_bridge_connect'));
+  assert.equal(json(await call('lingstyle_bridge_disconnect', { connectionId: connection.connectionId })).disconnected, false);
+  leases.set(sessionId, reconnected.connectionId);
+  assert.equal(json(await call('lingstyle_bridge_disconnect')).disconnected, true);
   await Promise.all([
     reopened.update(projectId, { title: 'Concurrent title' }),
     createProjectStore(dataDirectory).update(projectId, { data: { saved: true } }),
@@ -145,10 +143,11 @@ try {
   await assert.rejects(access(projectDirectory), { code: 'ENOENT' });
   assert.ok((await call('lingstyle_projects_get', { projectId })).isError);
   assert.ok((await call('lingstyle_projects_update', { projectId, title: 'Missing' })).isError);
-  assert.ok((await call('lingstyle_bridge_connect', { projectId })).isError);
-  await call('lingstyle_projects_delete', { projectId: other.id });
+  const independent = json(await call('lingstyle_bridge_connect'));
+  leases.set(sessionId, independent.connectionId);
+  await call('lingstyle_bridge_disconnect');
   assert.deepEqual(json(await call('lingstyle_projects_list')), []);
-  console.log('MCP smoke passed: disk CRUD, concurrent updates, bundled UI, project routing, leases, errors, disconnect');
+  console.log('MCP smoke passed: disk CRUD, concurrent updates, bundled UI, session routing, leases, errors, disconnect');
 } finally {
   await client.close();
   await rm(dataDirectory, { recursive: true, force: true });

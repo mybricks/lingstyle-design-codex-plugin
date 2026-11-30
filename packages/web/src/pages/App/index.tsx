@@ -14,10 +14,10 @@ const AIPlugin = (window as any).MyBricksPluginAI.default
 
 export default function App() {
   const designerRef = useRef<{ dump: () => unknown | Promise<unknown> } | null>(null)
-  const { client, projectId, status } = useMcp()
+  const { client, projectId, sessionId, status } = useMcp()
   // 插件只创建一次，连接回调需要读取最新的 MCP 状态。
-  const connectionRef = useRef({ client, projectId })
-  connectionRef.current = { client, projectId }
+  const connectionRef = useRef({ client, projectId, sessionId })
+  connectionRef.current = { client, projectId, sessionId }
   const [searchParams] = useSearchParams()
   const targetProjectId = searchParams.get('projectId')
   const [loadedProject, setLoadedProject] = useState<Pick<Project, 'id' | 'title'> | null>(null)
@@ -116,9 +116,9 @@ export default function App() {
                 defineAppConfig(appConfig: any) {
                   console.log('appConfig', appConfig)
                   canvasUpdate(appConfig)
-                  const { client, projectId } = connectionRef.current
-                  if (client && projectId && projectId === targetProjectId) {
-                    void updateDesignerContext(client, projectId, 'app-config', formatAppConfig(appConfig)).catch((error) => {
+                  const { client, projectId, sessionId } = connectionRef.current
+                  if (client && sessionId && projectId && projectId === targetProjectId) {
+                    void updateDesignerContext(client, sessionId, 'app-config', formatAppConfig(appConfig)).catch((error) => {
                       console.error('同步应用配置上下文失败', error)
                     })
                   }
@@ -161,7 +161,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!client || !projectId || projectId !== targetProjectId) return
+    if (!client || !sessionId || !projectId || projectId !== targetProjectId) return
     const context = aiPlugin.controller.getContext()
     const updateFocus = (element?: Element | null) => {
       const canvasTag = element?.getAttribute('data-canvas-tag')
@@ -172,7 +172,7 @@ export default function App() {
           : buildDomChipInfo(element)
         : undefined
 
-      void updateDesignerContext(client, projectId, 'focus', text ?? '').catch((error) => {
+      void updateDesignerContext(client, sessionId, 'focus', text ?? '').catch((error) => {
         console.error('同步聚焦上下文失败', error)
       })
     }
@@ -186,7 +186,7 @@ export default function App() {
       dispose()
       updateFocus()
     }
-  }, [aiPlugin, client, projectId, targetProjectId])
+  }, [aiPlugin, client, projectId, sessionId, targetProjectId])
 
   if (!isDevPreview && (!targetProjectId || !client || !projectId)) {
     return <main style={{ padding: 24, fontFamily: 'system-ui', fontSize: 12 }}>
@@ -211,7 +211,7 @@ export default function App() {
           },
           comLibLoader: async function() {
             // return ['http://localhost:20000/comlib.js']
-            return ['https://p4-ec.ecukwai.com/kos/nlav11092/vibe-coding/comlib/2.1.95/edit.ff11231f02c07070.js']
+            return ['https://p4-ec.ecukwai.com/kos/nlav11092/vibe-coding/comlib/2.1.99/edit.62b1610f1b263dcc.js']
           },
           pageContentLoader: async function() {
             // 本地预览不读取项目数据，返回 null 让设计器初始化空白页面。

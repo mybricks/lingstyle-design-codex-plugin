@@ -14,7 +14,7 @@ assert.ok((await stat(new URL(manifest.skills, root))).isDirectory(), 'Skills di
 assert.equal(manifest.mcpServers, './.mcp.json');
 assert.equal(manifest.hooks, './hooks/hooks.json');
 const hooks = await readJson(manifest.hooks);
-for (const event of ['UserPromptSubmit', 'Stop']) {
+for (const event of ['PreModelRequest', 'Stop', 'Interrupt']) {
   const handler = hooks.hooks[event][0].hooks[0];
   assert.equal(handler.type, 'mcp_tool');
   assert.equal(handler.server, 'lingstyle');
